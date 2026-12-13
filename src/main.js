@@ -1,500 +1,779 @@
 
-import './style.css';
-import { auth, db } from './firebase';
-
+import "./style.css";
+import { auth, db } from "./firebase.js";
 import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   signOut,
-  onAuthStateChanged
-} from 'firebase/auth';
-
+  onAuthStateChanged,
+  updateProfile
+} from "firebase/auth";
 import {
+  addDoc,
   collection,
-  doc,
   getDocs,
   query,
   where,
-  runTransaction,
-  serverTimestamp,
+  doc,
   updateDoc,
-  deleteDoc
-} from 'firebase/firestore';
+  serverTimestamp
+} from "firebase/firestore";
 
-const ADMIN_EMAIL = 'admin@sevasetu.in';
-const app = document.querySelector('#app');
+const ADMIN_EMAIL = "admin@sevasetu.in";
 
 const departments = [
-  'Revenue Department',
-  'Municipal Department',
-  'Health Department',
-  'Education Department'
+  "Revenue Department",
+  "Municipal Corporation",
+  "Health Department",
+  "Education Department"
 ];
 
 const slots = [
-  '10:00 AM - 10:30 AM',
-  '10:30 AM - 11:00 AM',
-  '11:00 AM - 11:30 AM',
-  '11:30 AM - 12:00 PM',
-  '02:00 PM - 02:30 PM',
-  '02:30 PM - 03:00 PM',
-  '03:00 PM - 03:30 PM'
+  "10:00 AM", "10:30 AM", "11:00 AM",
+  "11:30 AM", "12:00 PM", "02:00 PM",
+  "02:30 PM", "03:00 PM", "03:30 PM"
+];
+
+const serviceGroups = [
+  { icon: "▤", name: "Certificates & Documents", desc: "Certificate and document-related assistance", tag: "Information" },
+  { icon: "🏛", name: "Revenue Services", desc: "Revenue department appointment assistance", tag: "Appointments" },
+  { icon: "🏙", name: "Municipal Services", desc: "Municipal office appointment assistance", tag: "Appointments" },
+  { icon: "✚", name: "Health Services", desc: "Health department appointment assistance", tag: "Appointments" },
+  { icon: "🎓", name: "Education Services", desc: "Education department appointment assistance", tag: "Appointments" },
+  { icon: "☏", name: "Grievance Support", desc: "Information about grievance procedures", tag: "Information" }
 ];
 
 let currentUser = null;
+let mode = "login";
+let activeTab = "home";
+let authReturn = "book";
 
-const safe = value => String(value ?? '').replace(/[&<>"']/g, c => ({
-  '&': '&amp;',
-  '<': '&lt;',
-  '>': '&gt;',
-  '"': '&quot;',
-  "'": '&#39;'
-}[c]));
+const app = document.querySelector("#app");
+
+const esc = (s = "") =>
+  String(s).replace(/[&<>"']/g, c => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;",
+    '"': "&quot;", "'": "&#39;"
+  }[c]));
 
 const today = () => {
   const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 10);
 };
+
+const bookingId = () =>
+  "SS" + Date.now().toString().slice(-8) +
+  Math.floor(Math.random() * 90 + 10);
 
 const isAdmin = () =>
   currentUser?.email?.toLowerCase() === ADMIN_EMAIL;
 
-function shell(content) {
-  app.innerHTML = `
-    <header class="navbar">
-      <a class="brand" href="#" id="homeLink">Seva<span>Setu</span></a>
-      <div class="nav-right">
-        <span class="user-email">${safe(currentUser?.email)}</span>
-        <button class="btn secondary" id="logoutBtn">Logout</button>
+function header() {
+  return `
+    <header class="app-header">
+      <button class="brand" data-go="home">
+        <span class="brand-mark">S</span>
+        <span>
+          <b>SevaSetu</b>
+          <small>Citizen Services</small>
+        </span>
+      </button>
+      <div class="header-actions">
+        <span class="language-pill">🇮🇳 भारत</span>
+        ${
+          currentUser
+            ? `<button class="avatar" data-go="profile">
+                ${esc((currentUser.displayName || currentUser.email || "U").slice(0, 1).toUpperCase())}
+              </button>`
+            : `<button class="header-login" data-action="login">Login</button>`
+        }
       </div>
-    </header>
-    ${content}
-    <footer>© 2026 SevaSetu | Government Appointment Booking System</footer>
-  `;
-
-  document.querySelector('#logoutBtn').onclick = () => signOut(auth);
-
-  document.querySelector('#homeLink').onclick = e => {
-    e.preventDefault();
-    renderDashboard();
-  };
+    </header>`;
 }
 
-function loginPage() {
+function bottomNav() {
+  if (!currentUser) return "";
+
+  const items = isAdmin()
+    ? [
+        ["admin", "▦", "Dashboard"],
+        ["profile", "◉", "Profile"]
+      ]
+    : [
+        ["home", "⌂", "Home"],
+        ["services", "▦", "Services"],
+        ["book", "＋", "Book"],
+        ["history", "▤", "My Requests"],
+        ["profile", "◉", "Profile"]
+      ];
+
+  return `
+    <nav class="bottom-nav">
+      ${items.map(([id, icon, label]) => `
+        <button class="nav-item ${activeTab === id ? "active" : ""}" data-go="${id}">
+          <span>${icon}</span>
+          <small>${label}</small>
+        </button>
+      `).join("")}
+    </nav>`;
+}
+
+function frame(content, { nav = true } = {}) {
   app.innerHTML = `
-    <div class="auth-layout">
-      <section class="auth-info">
-        <h1>Seva<span>Setu</span></h1>
-        <h2>Government services, made simpler.</h2>
-        <p>Book appointments online and save time at government offices.</p>
-        <div class="auth-points">
-          <p>✓ Easy online appointment booking</p>
-          <p>✓ Track your appointment status</p>
-          <p>✓ Convenient department selection</p>
-        </div>
-      </section>
-      <section class="auth-card">
-        <div class="auth-tabs">
-          <button class="active" id="showLogin">Login</button>
-          <button id="showRegister">Register</button>
-        </div>
-        <h2 id="authTitle">Welcome Back</h2>
-        <p id="authDesc">Login to your SevaSetu account.</p>
-        <form id="authForm">
-          <div id="nameField" class="hidden">
-            <label>Full Name</label>
-            <input id="fullName" placeholder="Enter your name">
+    <div class="app-shell">
+      ${header()}
+      ${content}
+      <footer class="app-footer">
+        SevaSetu · Academic project prototype · Not an official government portal
+      </footer>
+      ${nav ? bottomNav() : ""}
+    </div>`;
+  bindGlobal();
+}
+
+function bindGlobal() {
+  document.querySelectorAll("[data-go]").forEach(button => {
+    button.onclick = () => go(button.dataset.go);
+  });
+
+  document.querySelectorAll('[data-action="login"]').forEach(button => {
+    button.onclick = () => openAuth("login", "book");
+  });
+
+  document.querySelectorAll('[data-action="logout"]').forEach(button => {
+    button.onclick = async () => {
+      await signOut(auth);
+      activeTab = "home";
+    };
+  });
+}
+
+function go(tab) {
+  if (tab === "book" && !currentUser) {
+    openAuth("login", "book");
+    return;
+  }
+
+  if (!currentUser && ["history", "profile", "admin"].includes(tab)) {
+    openAuth("login", tab);
+    return;
+  }
+
+  activeTab = tab;
+  render();
+}
+
+function render() {
+  if (!currentUser) {
+    if (activeTab === "auth") return authView();
+    return homeView();
+  }
+
+  if (isAdmin()) {
+    if (activeTab !== "profile") activeTab = "admin";
+    return activeTab === "profile" ? profileView() : adminPanel();
+  }
+
+  if (activeTab === "auth") return authView();
+  if (activeTab === "book") return bookingView();
+  if (activeTab === "history") return historyView();
+  if (activeTab === "profile") return profileView();
+  if (activeTab === "services") return servicesView();
+
+  return homeView();
+}
+
+function homeView() {
+  frame(`
+    <main class="page home-page">
+
+      <section class="welcome-hero">
+        <div class="hero-copy">
+          <div class="eyebrow light">A SIMPLER WAY TO ACCESS SERVICES</div>
+          <h1>Welcome to<br><span>SevaSetu</span></h1>
+          <p>
+            Your convenient platform to explore citizen services
+            and request government office appointments.
+          </p>
+          <button class="hero-cta" data-go="book">
+            Book an Appointment <b>→</b>
+          </button>
+          <div class="hero-trust">
+            ● Simple &nbsp; ● Accessible &nbsp; ● Convenient
           </div>
-          <label>Email Address</label>
-          <input id="email" type="email" required placeholder="Enter email">
-          <label>Password</label>
-          <input id="password" type="password" required minlength="6" placeholder="Minimum 6 characters">
-          <button class="btn primary full" type="submit" id="authSubmit">Login</button>
-        </form>
-        <p class="message" id="authMessage"></p>
-        <small>Demo portal for academic project purposes.</small>
+        </div>
+
+        <div class="hero-art">
+          <div class="art-sun"></div>
+          <div class="art-building">
+            <div class="building-roof"></div>
+            <div class="building-top">🏛</div>
+            <div class="building-columns">
+              <i></i><i></i><i></i><i></i>
+            </div>
+            <div class="building-base"></div>
+          </div>
+          <div class="art-leaf leaf-one">✦</div>
+          <div class="art-leaf leaf-two">✦</div>
+        </div>
       </section>
-    </div>
-  `;
 
-  let mode = 'login';
+      <section class="quick-actions">
+        <button class="quick-card primary-quick" data-go="book">
+          <span>＋</span>
+          <b>Book Appointment</b>
+          <small>Choose department & time</small>
+        </button>
 
-  const setMode = next => {
-    mode = next;
-    document.querySelector('#nameField').classList.toggle('hidden', mode === 'login');
-    document.querySelector('#fullName').required = mode === 'register';
-    document.querySelector('#authTitle').textContent =
-      mode === 'login' ? 'Welcome Back' : 'Create Account';
-    document.querySelector('#authDesc').textContent =
-      mode === 'login' ? 'Login to your SevaSetu account.' : 'Register to book appointments.';
-    document.querySelector('#authSubmit').textContent =
-      mode === 'login' ? 'Login' : 'Create Account';
-    document.querySelector('#showLogin').classList.toggle('active', mode === 'login');
-    document.querySelector('#showRegister').classList.toggle('active', mode === 'register');
+        <button class="quick-card" data-go="history">
+          <span>▤</span>
+          <b>Track Request</b>
+          <small>View appointment status</small>
+        </button>
+
+        <button class="quick-card" data-go="services">
+          <span>▦</span>
+          <b>Explore Services</b>
+          <small>Browse service categories</small>
+        </button>
+      </section>
+
+      <section class="section-block">
+        <div class="section-heading">
+          <div>
+            <div class="eyebrow">FIND WHAT YOU NEED</div>
+            <h2>Explore Services</h2>
+            <p>Discover service categories available in this demo.</p>
+          </div>
+          <button class="text-link" data-go="services">View all →</button>
+        </div>
+
+        <div class="service-grid">
+          ${serviceGroups.slice(0, 4).map(serviceCard).join("")}
+        </div>
+      </section>
+
+      <section class="steps-section">
+        <div class="section-heading">
+          <div>
+            <div class="eyebrow">QUICK & SIMPLE</div>
+            <h2>How SevaSetu Works</h2>
+          </div>
+        </div>
+
+        <div class="steps-grid">
+          <div>
+            <span>01</span>
+            <b>Select a Department</b>
+            <p>Choose the office department related to your requirement.</p>
+          </div>
+          <div>
+            <span>02</span>
+            <b>Choose Date & Time</b>
+            <p>Select your preferred date and an available time slot.</p>
+          </div>
+          <div>
+            <span>03</span>
+            <b>Track Your Request</b>
+            <p>Submit your request and check its status in the app.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="help-banner">
+        <div>
+          <b>Need help getting started?</b>
+          <p>Sign in to book and manage your appointment requests.</p>
+        </div>
+        <button class="outline-light" data-go="book">Get Started →</button>
+      </section>
+
+    </main>
+  `, { nav: !!currentUser });
+}
+
+function serviceCard(s) {
+  return `
+    <button class="service-card" data-go="services">
+      <span class="service-icon">${s.icon}</span>
+      <b>${esc(s.name)}</b>
+      <small>${esc(s.desc)}</small>
+      <em>${esc(s.tag)} →</em>
+    </button>`;
+}
+
+function servicesView() {
+  frame(`
+    <main class="page">
+      <div class="page-intro">
+        <div class="eyebrow">CITIZEN SERVICE DIRECTORY</div>
+        <h1>Explore Services</h1>
+        <p>
+          Browse the service categories represented in this academic prototype.
+          Actual availability depends on configured departments.
+        </p>
+      </div>
+
+      <div class="service-grid full-services">
+        ${serviceGroups.map(serviceCard).join("")}
+      </div>
+
+      <div class="notice info-note">
+        These are illustrative service categories. SevaSetu is not connected
+        to government departments and does not issue certificates or process
+        official grievances.
+      </div>
+
+      <section class="help-banner">
+        <div>
+          <b>Need an office appointment?</b>
+          <p>Book a request with one of the configured departments.</p>
+        </div>
+        <button class="outline-light" data-go="book">Book now →</button>
+      </section>
+    </main>
+  `);
+}
+
+function openAuth(nextMode = "login", destination = "book") {
+  mode = nextMode;
+  authReturn = destination;
+  activeTab = "auth";
+  authView();
+}
+
+function authView() {
+  frame(`
+    <main class="auth-page">
+      <div class="auth-illustration">
+        <div class="eyebrow light">WELCOME TO SEVASETU</div>
+        <h1>Services made<br><span>simpler.</span></h1>
+        <p>Sign in to request appointments and keep track of your bookings.</p>
+        <div class="auth-illustration-icon">🏛</div>
+      </div>
+
+      <section class="auth-card">
+        <div class="eyebrow">YOUR CITIZEN ACCOUNT</div>
+        <h2>${mode === "login" ? "Welcome back" : "Create your account"}</h2>
+        <p>${mode === "login" ? "Sign in to continue to your services." : "Register to start using SevaSetu."}</p>
+
+        <form id="authForm">
+          ${mode === "register" ? `
+            <label>Full name</label>
+            <input name="name" required placeholder="Enter your full name">
+          ` : ""}
+
+          <label>Email address</label>
+          <input name="email" type="email" required placeholder="name@example.com">
+
+          <label>Password</label>
+          <input name="password" type="password" minlength="6" required placeholder="At least 6 characters">
+
+          <button class="primary-button full-button" type="submit">
+            ${mode === "login" ? "Sign in" : "Create account"} <span>→</span>
+          </button>
+          <div class="form-error" id="notice"></div>
+        </form>
+
+        <p class="auth-switch">
+          ${
+            mode === "login"
+              ? `New to SevaSetu? <a id="switch">Create account</a>`
+              : `Already have an account? <a id="switch">Sign in</a>`
+          }
+        </p>
+
+        <button class="back-home" data-go="home">← Back to Home</button>
+      </section>
+    </main>
+  `, { nav: false });
+
+  document.querySelector("#switch").onclick = () => {
+    mode = mode === "login" ? "register" : "login";
+    authView();
   };
 
-  document.querySelector('#showLogin').onclick = () => setMode('login');
-  document.querySelector('#showRegister').onclick = () => setMode('register');
-
-  document.querySelector('#authForm').onsubmit = async e => {
+  document.querySelector("#authForm").onsubmit = async e => {
     e.preventDefault();
-    const message = document.querySelector('#authMessage');
-    const email = document.querySelector('#email').value.trim().toLowerCase();
-    const password = document.querySelector('#password').value;
 
-    message.textContent = 'Please wait...';
+    const fd = new FormData(e.currentTarget);
+    const email = fd.get("email").trim();
+    const password = fd.get("password");
 
     try {
-      if (mode === 'register') {
-        await createUserWithEmailAndPassword(auth, email, password);
+      if (mode === "register") {
+        const credential = await createUserWithEmailAndPassword(auth, email, password);
+        await updateProfile(credential.user, {
+          displayName: fd.get("name").trim()
+        });
       } else {
         await signInWithEmailAndPassword(auth, email, password);
       }
-    } catch (error) {
-      message.textContent = error.message;
+    } catch (err) {
+      const notice = document.querySelector("#notice");
+      if (notice) notice.textContent = err.message;
     }
   };
 }
 
-function renderDashboard() {
-  if (!currentUser) return loginPage();
+function bookingView() {
+  frame(`
+    <main class="page">
+      <div class="page-intro">
+        <div class="eyebrow">APPOINTMENT SERVICES</div>
+        <h1>Book an Appointment</h1>
+        <p>Enter your details and submit an appointment request.</p>
+      </div>
 
-  shell(`
-    <main class="dashboard">
-      <section class="welcome">
-        <p class="eyebrow">CITIZEN SERVICE PORTAL</p>
-        <h1>${isAdmin() ? 'Admin Dashboard' : 'Welcome to SevaSetu'}</h1>
-        <p>${isAdmin()
-          ? 'Manage citizen appointments and service requests.'
-          : 'Book your government office appointment online.'}</p>
-      </section>
-      <nav class="tabs">
-        ${isAdmin()
-          ? '<button class="tab active" id="adminTab">All Appointments</button>'
-          : `<button class="tab active" id="bookTab">Book Appointment</button>
-             <button class="tab" id="historyTab">My Appointments</button>`}
-      </nav>
-      <section id="mainContent"></section>
+      <div class="booking-layout">
+        <section class="content-card">
+          <div class="form-step">
+            <span>1</span>
+            <div>
+              <b>Appointment details</b>
+              <small>Select department, service and preferred schedule.</small>
+            </div>
+          </div>
+
+          <form id="bookingForm">
+            <label>Department</label>
+            <select name="department" required>
+              ${departments.map(d => `<option>${esc(d)}</option>`).join("")}
+            </select>
+
+            <label>Service required</label>
+            <input name="service" required placeholder="e.g. Document verification">
+
+            <div class="form-two">
+              <div>
+                <label>Preferred date</label>
+                <input name="date" type="date" min="${today()}" required>
+              </div>
+              <div>
+                <label>Available time slot</label>
+                <select name="slot" required>
+                  ${slots.map(s => `<option>${s}</option>`).join("")}
+                </select>
+              </div>
+            </div>
+
+            <label>Mobile number</label>
+            <input name="phone" inputmode="numeric" pattern="[0-9]{10}" placeholder="10-digit mobile number" required>
+
+            <label>Additional details <small>(optional)</small></label>
+            <textarea name="details" rows="3" placeholder="Add information relevant to your request"></textarea>
+
+            <button class="primary-button full-button" type="submit">
+              Submit Appointment Request <span>→</span>
+            </button>
+            <div id="notice" class="form-error"></div>
+          </form>
+        </section>
+
+        <aside class="side-info">
+          <span class="side-icon">▣</span>
+          <h3>Before you submit</h3>
+          <ul>
+            <li>Choose the correct department.</li>
+            <li>Check your date and time carefully.</li>
+            <li>Keep your booking ID for reference.</li>
+            <li>Your request remains pending until reviewed by the administrator.</li>
+          </ul>
+        </aside>
+      </div>
     </main>
   `);
 
-  if (isAdmin()) {
-    document.querySelector('#adminTab').onclick = renderAdmin;
-    renderAdmin();
-  } else {
-    document.querySelector('#bookTab').onclick = renderBooking;
-    document.querySelector('#historyTab').onclick = renderHistory;
-    renderBooking();
-  }
+  document.querySelector("#bookingForm").onsubmit = book;
 }
 
-function renderBooking() {
-  document.querySelector('#mainContent').innerHTML = `
-    <div class="panel">
-      <h2>Book an Appointment</h2>
-      <p class="muted">Fill in your details to submit an appointment request.</p>
-      <form id="bookingForm" class="form-grid">
-        <div>
-          <label>Full Name</label>
-          <input id="name" required placeholder="Your full name">
-        </div>
-        <div>
-          <label>Mobile Number</label>
-          <input id="phone" required pattern="[0-9]{10}" maxlength="10" placeholder="10 digit number">
-        </div>
-        <div>
-          <label>Email Address</label>
-          <input value="${safe(currentUser.email)}" disabled>
-        </div>
-        <div>
-          <label>Department</label>
-          <select id="department" required>
-            <option value="">Select department</option>
-            ${departments.map(d => `<option value="${safe(d)}">${safe(d)}</option>`).join('')}
-          </select>
-        </div>
-        <div>
-          <label>Appointment Date</label>
-          <input type="date" id="date" min="${today()}" required>
-        </div>
-        <div>
-          <label>Time Slot</label>
-          <select id="slot" required>
-            <option value="">Select time slot</option>
-            ${slots.map(s => `<option value="${safe(s)}">${safe(s)}</option>`).join('')}
-          </select>
-        </div>
-        <div class="wide">
-          <label>Purpose of Visit</label>
-          <textarea id="purpose" required placeholder="Describe your reason for visiting"></textarea>
-        </div>
-        <div class="wide">
-          <button class="btn primary" type="submit">Confirm Appointment</button>
-        </div>
-      </form>
-      <p class="message" id="bookingMessage"></p>
-    </div>
-  `;
+async function book(e) {
+  e.preventDefault();
 
-  document.querySelector('#bookingForm').onsubmit = async e => {
-    e.preventDefault();
+  const fd = new FormData(e.currentTarget);
+  const date = fd.get("date");
+  const slot = fd.get("slot");
+  const department = fd.get("department");
+  const notice = document.querySelector("#notice");
 
-    const form = e.currentTarget;
-    const btn = form.querySelector('button[type="submit"]');
-    const message = document.querySelector('#bookingMessage');
+  try {
+    const existing = await getDocs(
+      query(
+        collection(db, "appointments"),
+        where("date", "==", date),
+        where("slot", "==", slot),
+        where("department", "==", department),
+        where("status", "in", ["Pending", "Approved"])
+      )
+    );
 
-    btn.disabled = true;
-    btn.textContent = 'Confirming...';
-    message.textContent = '';
+    if (!existing.empty) {
+      notice.textContent = "This slot is already requested. Please choose another slot.";
+      return;
+    }
 
-    const department = document.querySelector('#department').value;
-    const date = document.querySelector('#date').value;
-    const slot = document.querySelector('#slot').value;
+    const ref = bookingId();
 
-    const slotId = [department, date, slot]
-      .join('_').replace(/[^a-zA-Z0-9_-]/g, '-');
-
-    const appointmentRef = doc(collection(db, 'appointments'));
-    const slotRef = doc(db, 'slotLocks', slotId);
-
-    const record = {
+    await addDoc(collection(db, "appointments"), {
+      bookingId: ref,
       userId: currentUser.uid,
-      name: document.querySelector('#name').value.trim(),
-      email: currentUser.email,
-      phone: document.querySelector('#phone').value.trim(),
+      userEmail: currentUser.email,
+      citizenName: currentUser.displayName || "",
       department,
+      service: fd.get("service"),
       date,
       slot,
-      purpose: document.querySelector('#purpose').value.trim(),
-      status: 'Pending',
+      phone: fd.get("phone"),
+      details: fd.get("details"),
+      status: "Pending",
       createdAt: serverTimestamp()
-    };
-
-    try {
-      if (date < today()) {
-        throw new Error('Please select a valid future date.');
-      }
-
-      await runTransaction(db, async transaction => {
-        const existing = await transaction.get(slotRef);
-
-        if (existing.exists()) {
-          throw new Error('This slot is already booked. Please choose another slot.');
-        }
-
-        transaction.set(slotRef, {
-          userId: currentUser.uid,
-          appointmentId: appointmentRef.id,
-          createdAt: serverTimestamp()
-        });
-
-        transaction.set(appointmentRef, record);
-      });
-
-      renderConfirmation(appointmentRef.id, record);
-
-    } catch (error) {
-      message.textContent = error.message;
-      btn.disabled = false;
-      btn.textContent = 'Confirm Appointment';
-    }
-  };
-}
-
-function renderConfirmation(id, appointment) {
-  const content = document.querySelector('#mainContent');
-
-  content.innerHTML = `
-    <div class="panel">
-      <h2>Appointment Submitted Successfully!</h2>
-      <p>Your appointment request has been saved.</p>
-      <p><b>Booking ID:</b> ${safe(id)}</p>
-      <p><b>Department:</b> ${safe(appointment.department)}</p>
-      <p><b>Date:</b> ${safe(appointment.date)}</p>
-      <p><b>Time:</b> ${safe(appointment.slot)}</p>
-      <p><b>Status:</b> <span class="status pending">Pending</span></p>
-      <button class="btn primary" id="historyButton">View Appointment History</button>
-      <button class="btn secondary" id="newBookingButton">Book Another Appointment</button>
-    </div>
-  `;
-
-  document.querySelector('#historyButton').onclick = renderHistory;
-  document.querySelector('#newBookingButton').onclick = renderBooking;
-}
-
-async function getMyAppointments() {
-  const q = query(
-    collection(db, 'appointments'),
-    where('userId', '==', currentUser.uid)
-  );
-
-  const snapshot = await getDocs(q);
-
-  return snapshot.docs
-    .map(d => ({ id: d.id, ...d.data() }))
-    .sort((a, b) => {
-      const at = a.createdAt?.toMillis?.() || 0;
-      const bt = b.createdAt?.toMillis?.() || 0;
-      return bt - at;
     });
-}
 
-function appointmentCard(a, admin = false) {
-  const status = a.status || 'Pending';
+    activeTab = "history";
 
-  return `
-    <article class="appointment-card">
-      <div class="card-heading">
-        <h3>${safe(a.department)}</h3>
-        <span class="status ${safe(status.toLowerCase())}">${safe(status)}</span>
-      </div>
-      <p><b>Booking ID:</b> ${safe(a.id)}</p>
-      <p><b>Citizen:</b> ${safe(a.name)}</p>
-      <p><b>Email:</b> ${safe(a.email)}</p>
-      <p><b>Phone:</b> ${safe(a.phone)}</p>
-      <p><b>Date:</b> ${safe(a.date)}</p>
-      <p><b>Time:</b> ${safe(a.slot)}</p>
-      <p><b>Purpose:</b> ${safe(a.purpose)}</p>
-      ${admin && status === 'Pending' ? `
-        <div class="actions">
-          <button class="btn approve" data-action="Approved" data-id="${safe(a.id)}">Approve</button>
-          <button class="btn reject" data-action="Rejected" data-id="${safe(a.id)}">Reject</button>
-        </div>` : ''}
-    </article>
-  `;
-}
+    frame(`
+      <main class="page">
+        <section class="success-card">
+          <div class="success-check">✓</div>
+          <div class="eyebrow">REQUEST SUBMITTED</div>
+          <h1>Appointment request received</h1>
+          <p>Your request has been saved. The administrator will review it.</p>
 
-async function renderHistory() {
-  if (isAdmin()) return renderAdmin();
+          <div class="booking-reference">
+            <small>BOOKING REFERENCE</small>
+            <b>${esc(ref)}</b>
+            <small>Status: <strong>Pending</strong></small>
+          </div>
 
-  const content = document.querySelector('#mainContent');
-  content.innerHTML = '<div class="panel">Loading appointments...</div>';
+          <button class="primary-button full-button" data-go="history">
+            View My Requests →
+          </button>
+          <button class="back-home" data-go="home">Return to Home</button>
+        </section>
+      </main>
+    `);
 
-  try {
-    const list = await getMyAppointments();
-
-    content.innerHTML = `
-      <div class="panel">
-        <h2>My Appointments</h2>
-        ${list.length
-          ? list.map(a => appointmentCard(a)).join('')
-          : '<p class="muted">No appointments found. Book your first appointment.</p>'}
-      </div>
-    `;
-  } catch (error) {
-    content.innerHTML = `<div class="panel">Unable to load appointments: ${safe(error.message)}</div>`;
+  } catch (err) {
+    notice.textContent = err.message;
   }
 }
 
-async function renderAdmin() {
-  if (!isAdmin()) return renderDashboard();
+async function historyView() {
+  frame(`
+    <main class="page">
+      <div class="page-intro">
+        <div class="eyebrow">YOUR ACTIVITY</div>
+        <h1>My Requests</h1>
+        <p>View and track your appointment requests.</p>
+      </div>
 
-  const content = document.querySelector('#mainContent');
-  content.innerHTML = '<div class="panel">Loading admin records...</div>';
+      <section class="content-card">
+        <div class="section-heading compact">
+          <div>
+            <h2>Appointment history</h2>
+            <p>Your submitted requests and their latest status.</p>
+          </div>
+        </div>
+        <div id="history-list" class="request-list">Loading your requests…</div>
+      </section>
+    </main>
+  `);
+
+  const target = document.querySelector("#history-list");
 
   try {
-    // No orderBy: avoids requiring a composite Firestore index.
-    const snapshot = await getDocs(collection(db, 'appointments'));
+    const snap = await getDocs(
+      query(collection(db, "appointments"), where("userId", "==", currentUser.uid))
+    );
 
-    const list = snapshot.docs
+    const rows = snap.docs
       .map(d => ({ id: d.id, ...d.data() }))
-      .sort((a, b) => {
-        const at = a.createdAt?.toMillis?.() || 0;
-        const bt = b.createdAt?.toMillis?.() || 0;
-        return bt - at;
-      });
+      .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
 
-    const pending = list.filter(a => a.status === 'Pending').length;
-    const approved = list.filter(a => a.status === 'Approved').length;
-    const rejected = list.filter(a => a.status === 'Rejected').length;
-
-    content.innerHTML = `
-      <div class="stats">
-        <div class="stat"><strong>${list.length}</strong><span>Total Appointments</span></div>
-        <div class="stat"><strong>${pending}</strong><span>Pending</span></div>
-        <div class="stat"><strong>${approved}</strong><span>Approved</span></div>
-        <div class="stat"><strong>${rejected}</strong><span>Rejected</span></div>
-      </div>
-      <div class="panel">
-        <h2>Manage Appointments</h2>
-        <div class="filter-row">
-          <input id="searchBox" placeholder="Search name, email or booking ID">
-          <select id="statusFilter">
-            <option value="All">All Statuses</option>
-            <option>Pending</option>
-            <option>Approved</option>
-            <option>Rejected</option>
-          </select>
+    target.innerHTML = rows.length
+      ? rows.map(a => `
+          <article class="request-card">
+            <div class="request-top">
+              <b>${esc(a.department)}</b>
+              <span class="status ${String(a.status).toLowerCase()}">${esc(a.status)}</span>
+            </div>
+            <p>${esc(a.service || "Appointment request")}</p>
+            <div class="request-meta">
+              <span>▣ ${esc(a.date || "")}</span>
+              <span>◷ ${esc(a.slot || "")}</span>
+            </div>
+            <small>Reference: ${esc(a.bookingId || "")}</small>
+            ${
+              a.status === "Pending"
+                ? `<button class="cancel-link" data-cancel="${a.id}">Cancel request</button>`
+                : ""
+            }
+          </article>
+        `).join("")
+      : `
+        <div class="empty-state">
+          <span>▤</span>
+          <b>No requests yet</b>
+          <p>Your appointment requests will appear here.</p>
+          <button class="primary-button" data-go="book">Book an Appointment</button>
         </div>
-        <div id="adminList">
-          ${list.map(a => appointmentCard(a, true)).join('') || '<p>No appointments yet.</p>'}
-        </div>
-      </div>
-    `;
+      `;
 
-    const filter = () => {
-      const search = document.querySelector('#searchBox').value.toLowerCase();
-      const status = document.querySelector('#statusFilter').value;
-
-      const filtered = list.filter(a =>
-        (status === 'All' || a.status === status) &&
-        [a.name, a.email, a.id].some(v =>
-          String(v || '').toLowerCase().includes(search)
-        )
-      );
-
-      document.querySelector('#adminList').innerHTML =
-        filtered.map(a => appointmentCard(a, true)).join('') ||
-        '<p>No matching appointments.</p>';
-    };
-
-    document.querySelector('#searchBox').oninput = filter;
-    document.querySelector('#statusFilter').onchange = filter;
-
-    document.querySelector('#adminList').onclick = async e => {
-      const button = e.target.closest('[data-action]');
-      if (!button) return;
-
-      button.disabled = true;
-
-      try {
-        const id = button.dataset.id;
-        const status = button.dataset.action;
-        const ref = doc(db, 'appointments', id);
-
-        await updateDoc(ref, { status });
-
-        if (status === 'Rejected') {
-          const appointment = list.find(a => a.id === id);
-          const slotId = [
-            appointment.department,
-            appointment.date,
-            appointment.slot
-          ].join('_').replace(/[^a-zA-Z0-9_-]/g, '-');
-
-          await deleteDoc(doc(db, 'slotLocks', slotId));
+    target.querySelectorAll("[data-cancel]").forEach(button => {
+      button.onclick = async () => {
+        if (confirm("Cancel this pending request?")) {
+          await updateDoc(doc(db, "appointments", button.dataset.cancel), {
+            status: "Cancelled"
+          });
+          historyView();
         }
+      };
+    });
 
-        await renderAdmin();
-
-      } catch (error) {
-        alert(error.message);
-        button.disabled = false;
-      }
-    };
-
-  } catch (error) {
-    content.innerHTML = `
-      <div class="panel">
-        <h2>Admin error</h2>
-        <p>${safe(error.message)}</p>
-      </div>
-    `;
+  } catch (err) {
+    target.textContent = err.message;
   }
+}
+
+async function adminPanel() {
+  frame(`
+    <main class="page">
+      <div class="page-intro">
+        <div class="eyebrow">ADMINISTRATION</div>
+        <h1>Appointment Dashboard</h1>
+        <p>Review citizen appointment requests and update their status.</p>
+      </div>
+
+      <section class="content-card">
+        <div class="admin-heading">
+          <div>
+            <h2>All appointment requests</h2>
+            <p>Only authorized administrator accounts can access this screen.</p>
+          </div>
+          <span class="admin-tag">ADMIN</span>
+        </div>
+
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Reference / Citizen</th>
+                <th>Department / Service</th>
+                <th>Date / Slot</th>
+                <th>Status</th>
+                <th>Update</th>
+              </tr>
+            </thead>
+            <tbody id="adminRows">
+              <tr><td colspan="5">Loading…</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div id="notice" class="form-error"></div>
+      </section>
+    </main>
+  `);
+
+  const target = document.querySelector("#adminRows");
+
+  try {
+    const snap = await getDocs(collection(db, "appointments"));
+
+    const rows = snap.docs
+      .map(d => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+
+    target.innerHTML = rows.length
+      ? rows.map(a => `
+          <tr>
+            <td>
+              <b>${esc(a.bookingId)}</b>
+              <small>${esc(a.citizenName || a.userEmail || "")}</small>
+            </td>
+            <td>
+              ${esc(a.department)}
+              <small>${esc(a.service)}</small>
+            </td>
+            <td>
+              ${esc(a.date)}
+              <small>${esc(a.slot)}</small>
+            </td>
+            <td>
+              <span class="status ${String(a.status).toLowerCase()}">${esc(a.status)}</span>
+            </td>
+            <td>
+              <select data-status="${a.id}" class="status-select">
+                ${["Pending", "Approved", "Rejected", "Completed", "Cancelled"].map(s =>
+                  `<option ${a.status === s ? "selected" : ""}>${s}</option>`
+                ).join("")}
+              </select>
+            </td>
+          </tr>
+        `).join("")
+      : `<tr><td colspan="5">No appointment requests found.</td></tr>`;
+
+    target.querySelectorAll("[data-status]").forEach(select => {
+      select.onchange = async () => {
+        try {
+          await updateDoc(doc(db, "appointments", select.dataset.status), {
+            status: select.value
+          });
+          adminPanel();
+        } catch (err) {
+          document.querySelector("#notice").textContent = err.message;
+        }
+      };
+    });
+
+  } catch (err) {
+    target.innerHTML = `<tr><td colspan="5">${esc(err.message)}</td></tr>`;
+  }
+}
+
+function profileView() {
+  frame(`
+    <main class="page">
+      <div class="page-intro">
+        <div class="eyebrow">ACCOUNT</div>
+        <h1>My Profile</h1>
+        <p>Manage your SevaSetu account.</p>
+      </div>
+
+      <section class="content-card profile-card">
+        <div class="profile-avatar">
+          ${esc((currentUser.displayName || currentUser.email || "U").slice(0, 1).toUpperCase())}
+        </div>
+        <h2>${esc(currentUser.displayName || "SevaSetu User")}</h2>
+        <p>${esc(currentUser.email)}</p>
+
+        <div class="profile-row">
+          <span>Account type</span>
+          <b>${isAdmin() ? "Administrator" : "Citizen user"}</b>
+        </div>
+        <div class="profile-row">
+          <span>Authentication</span>
+          <b>Firebase account</b>
+        </div>
+
+        <button class="logout-button" data-action="logout">Sign out</button>
+      </section>
+    </main>
+  `);
 }
 
 onAuthStateChanged(auth, user => {
   currentUser = user;
-  if (user) renderDashboard();
-  else loginPage();
+
+  if (user) {
+    if (user.email?.toLowerCase() === ADMIN_EMAIL) {
+      activeTab = "admin";
+    } else {
+      activeTab = authReturn || "home";
+    }
+  } else if (activeTab !== "auth") {
+    activeTab = "home";
+  }
+
+  render();
 });
