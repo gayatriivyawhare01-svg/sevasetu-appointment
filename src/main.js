@@ -29,657 +29,473 @@ const departments = [
 ];
 
 const slots = [
-  "10:00 AM",
-  "10:30 AM",
-  "11:00 AM",
-  "11:30 AM",
-  "12:00 PM",
-  "02:00 PM",
-  "02:30 PM",
-  "03:00 PM",
-  "03:30 PM"
+  "10:00 AM", "10:30 AM", "11:00 AM",
+  "11:30 AM", "12:00 PM", "02:00 PM",
+  "02:30 PM", "03:00 PM", "03:30 PM"
 ];
 
-const app = document.querySelector("#app");
+const serviceGroups = [
+  { icon: "▤", name: "Certificates & Documents", desc: "Certificate and document-related assistance", tag: "Information" },
+  { icon: "🏛", name: "Revenue Services", desc: "Revenue department appointment assistance", tag: "Appointments" },
+  { icon: "🏙", name: "Municipal Services", desc: "Municipal office appointment assistance", tag: "Appointments" },
+  { icon: "✚", name: "Health Services", desc: "Health department appointment assistance", tag: "Appointments" },
+  { icon: "🎓", name: "Education Services", desc: "Education department appointment assistance", tag: "Appointments" },
+  { icon: "☏", name: "Grievance Support", desc: "Information about grievance procedures", tag: "Information" }
+];
 
 let currentUser = null;
 let mode = "login";
 let activeTab = "home";
-let lang = localStorage.getItem("ss-lang") || "en";
-let appointmentsCache = [];
-let textScale = Number(localStorage.getItem("ss-scale") || 1);
-let highContrast = localStorage.getItem("ss-contrast") === "1";
+let authReturn = "book";
 
-const T = {
-  en: {
-    home: "Home",
-    services: "Services",
-    book: "Book appointment",
-    requests: "My requests",
-    profile: "Profile",
-    welcome: "Your services, simpler.",
-    subtitle: "Book office appointments, track requests and stay updated — all in one place.",
-    bookNow: "Book an appointment",
-    track: "Track your request",
-    upcoming: "Upcoming appointments",
-    pending: "Pending",
-    approved: "Approved",
-    completed: "Completed",
-    notifications: "Notifications",
-    recent: "Recent activity",
-    how: "How it works",
-    step1: "Choose a department",
-    step2: "Select a date and slot",
-    step3: "Track your request",
-    login: "Sign in",
-    register: "Create account",
-    email: "Email address",
-    password: "Password",
-    name: "Full name",
-    logout: "Log out",
-    department: "Department",
-    service: "Service required",
-    date: "Preferred date",
-    slot: "Available time slot",
-    phone: "Mobile number",
-    details: "Additional details",
-    confirm: "Confirm appointment",
-    history: "Appointment history",
-    status: "Status",
-    dateTime: "Date & time",
-    bookingId: "Booking ID",
-    cancel: "Cancel request",
-    empty: "No appointments yet.",
-    admin: "Admin dashboard",
-    manage: "Manage requests",
-    language: "मराठी",
-    access: "Accessibility",
-    larger: "Larger text",
-    contrast: "High contrast",
-    notificationsEmpty: "No updates yet",
-    notOfficial: "Independent academic project. Not an official government website."
-  },
+const app = document.querySelector("#app");
 
-  mr: {
-    home: "मुख्यपृष्ठ",
-    services: "सेवा",
-    book: "अपॉइंटमेंट बुक करा",
-    requests: "माझ्या विनंत्या",
-    profile: "प्रोफाइल",
-    welcome: "तुमच्या सेवा, आता अधिक सोप्या.",
-    subtitle: "कार्यालयीन अपॉइंटमेंट बुक करा, विनंत्यांचा मागोवा घ्या आणि अपडेट्स मिळवा.",
-    bookNow: "अपॉइंटमेंट बुक करा",
-    track: "विनंतीचा मागोवा",
-    upcoming: "आगामी अपॉइंटमेंट्स",
-    pending: "प्रलंबित",
-    approved: "मंजूर",
-    completed: "पूर्ण",
-    notifications: "सूचना",
-    recent: "अलीकडील अपडेट्स",
-    how: "प्रक्रिया कशी आहे",
-    step1: "विभाग निवडा",
-    step2: "तारीख आणि वेळ निवडा",
-    step3: "विनंतीचा मागोवा घ्या",
-    login: "लॉग इन",
-    register: "खाते तयार करा",
-    email: "ईमेल",
-    password: "पासवर्ड",
-    name: "पूर्ण नाव",
-    logout: "लॉग आउट",
-    department: "विभाग",
-    service: "आवश्यक सेवा",
-    date: "अपॉइंटमेंटची तारीख",
-    slot: "उपलब्ध वेळ",
-    phone: "मोबाईल क्रमांक",
-    details: "अधिक माहिती",
-    confirm: "अपॉइंटमेंट निश्चित करा",
-    history: "अपॉइंटमेंट इतिहास",
-    status: "स्थिती",
-    dateTime: "तारीख आणि वेळ",
-    bookingId: "बुकिंग आयडी",
-    cancel: "विनंती रद्द करा",
-    empty: "अजून अपॉइंटमेंट नाहीत.",
-    admin: "प्रशासक डॅशबोर्ड",
-    manage: "विनंत्या व्यवस्थापित करा",
-    language: "English",
-    access: "सुलभता",
-    larger: "मोठा मजकूर",
-    contrast: "हाय कॉन्ट्रास्ट",
-    notificationsEmpty: "अद्याप अपडेट्स नाहीत",
-    notOfficial: "स्वतंत्र शैक्षणिक प्रकल्प. अधिकृत सरकारी वेबसाइट नाही."
-  }
-};
-
-const tr = key => T[lang][key] || T.en[key] || key;
-
-const esc = (value = "") =>
-  String(value).replace(/[&<>"']/g, char => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;"
-  }[char]));
+const esc = (s = "") =>
+  String(s).replace(/[&<>"']/g, c => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;",
+    '"': "&quot;", "'": "&#39;"
+  }[c]));
 
 const today = () => {
-  const date = new Date();
-  date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
-  return date.toISOString().slice(0, 10);
+  const d = new Date();
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 10);
 };
 
-const makeId = () =>
+const bookingId = () =>
   "SS" + Date.now().toString().slice(-8) +
   Math.floor(Math.random() * 90 + 10);
 
 const isAdmin = () =>
   currentUser?.email?.toLowerCase() === ADMIN_EMAIL;
 
-function applyAccessibility() {
-  document.documentElement.style.setProperty("--user-scale", textScale);
-  document.body.classList.toggle("high-contrast", highContrast);
-}
-
-function shell(content) {
-  app.innerHTML = `
-    <header class="topbar">
-      <a class="brand" href="#" id="brandHome" aria-label="SevaSetu home">
+function header() {
+  return `
+    <header class="app-header">
+      <button class="brand" data-go="home">
         <span class="brand-mark">S</span>
         <span>
           <b>SevaSetu</b>
-          <small>Citizen Service Portal</small>
+          <small>Citizen Services</small>
         </span>
-      </a>
-
-      <div class="top-actions">
-        <button class="icon-btn" id="languageBtn" aria-label="Change language">
-          ${tr("language")}
-        </button>
-
-        ${currentUser
-          ? `<button class="icon-btn" id="accessBtn">Aa</button>
-             <button class="avatar" id="profileQuick" aria-label="Profile">
-               ${esc((currentUser.displayName || currentUser.email || "S").slice(0, 1).toUpperCase())}
-             </button>`
-          : `<button class="btn btn-primary" id="loginQuick">${tr("login")}</button>`
+      </button>
+      <div class="header-actions">
+        <span class="language-pill">🇮🇳 भारत</span>
+        ${
+          currentUser
+            ? `<button class="avatar" data-go="profile">
+                ${esc((currentUser.displayName || currentUser.email || "U").slice(0, 1).toUpperCase())}
+              </button>`
+            : `<button class="header-login" data-action="login">Login</button>`
         }
       </div>
-    </header>
-
-    ${content}
-
-    <footer>${tr("notOfficial")}</footer>
-  `;
-
-  document.querySelector("#brandHome").onclick = event => {
-    event.preventDefault();
-
-    if (currentUser) {
-      activeTab = "home";
-      dashboard();
-    } else {
-      authView();
-    }
-  };
-
-  document.querySelector("#languageBtn").onclick = () => {
-    lang = lang === "en" ? "mr" : "en";
-    localStorage.setItem("ss-lang", lang);
-    currentUser ? dashboard() : authView();
-  };
-
-  document.querySelector("#loginQuick")?.addEventListener("click", () => {
-    mode = "login";
-    authView();
-  });
-
-  document.querySelector("#profileQuick")?.addEventListener("click", () => {
-    activeTab = "profile";
-    dashboard();
-  });
-
-  document.querySelector("#accessBtn")?.addEventListener("click", accessibilityPanel);
+    </header>`;
 }
 
-function authView() {
-  applyAccessibility();
+function bottomNav() {
+  if (!currentUser) return "";
 
-  shell(`
-    <main class="auth-layout">
-      <section class="auth-hero">
-        <span class="eyebrow">SEVASETU · CITIZEN SERVICES</span>
-        <h1>${tr("welcome")}</h1>
-        <p>${tr("subtitle")}</p>
+  const items = isAdmin()
+    ? [
+        ["admin", "▦", "Dashboard"],
+        ["profile", "◉", "Profile"]
+      ]
+    : [
+        ["home", "⌂", "Home"],
+        ["services", "▦", "Services"],
+        ["book", "＋", "Book"],
+        ["history", "▤", "My Requests"],
+        ["profile", "◉", "Profile"]
+      ];
 
-        <div class="hero-points">
-          <div>✓ ${tr("bookNow")}</div>
-          <div>✓ ${tr("track")}</div>
-          <div>✓ ${tr("notifications")}</div>
+  return `
+    <nav class="bottom-nav">
+      ${items.map(([id, icon, label]) => `
+        <button class="nav-item ${activeTab === id ? "active" : ""}" data-go="${id}">
+          <span>${icon}</span>
+          <small>${label}</small>
+        </button>
+      `).join("")}
+    </nav>`;
+}
+
+function frame(content, { nav = true } = {}) {
+  app.innerHTML = `
+    <div class="app-shell">
+      ${header()}
+      ${content}
+      <footer class="app-footer">
+        SevaSetu · Academic project prototype · Not an official government portal
+      </footer>
+      ${nav ? bottomNav() : ""}
+    </div>`;
+  bindGlobal();
+}
+
+function bindGlobal() {
+  document.querySelectorAll("[data-go]").forEach(button => {
+    button.onclick = () => go(button.dataset.go);
+  });
+
+  document.querySelectorAll('[data-action="login"]').forEach(button => {
+    button.onclick = () => openAuth("login", "book");
+  });
+
+  document.querySelectorAll('[data-action="logout"]').forEach(button => {
+    button.onclick = async () => {
+      await signOut(auth);
+      activeTab = "home";
+    };
+  });
+}
+
+function go(tab) {
+  if (tab === "book" && !currentUser) {
+    openAuth("login", "book");
+    return;
+  }
+
+  if (!currentUser && ["history", "profile", "admin"].includes(tab)) {
+    openAuth("login", tab);
+    return;
+  }
+
+  activeTab = tab;
+  render();
+}
+
+function render() {
+  if (!currentUser) {
+    if (activeTab === "auth") return authView();
+    return homeView();
+  }
+
+  if (isAdmin()) {
+    if (activeTab !== "profile") activeTab = "admin";
+    return activeTab === "profile" ? profileView() : adminPanel();
+  }
+
+  if (activeTab === "auth") return authView();
+  if (activeTab === "book") return bookingView();
+  if (activeTab === "history") return historyView();
+  if (activeTab === "profile") return profileView();
+  if (activeTab === "services") return servicesView();
+
+  return homeView();
+}
+
+function homeView() {
+  frame(`
+    <main class="page home-page">
+
+      <section class="welcome-hero">
+        <div class="hero-copy">
+          <div class="eyebrow light">A SIMPLER WAY TO ACCESS SERVICES</div>
+          <h1>Welcome to<br><span>SevaSetu</span></h1>
+          <p>
+            Your convenient platform to explore citizen services
+            and request government office appointments.
+          </p>
+          <button class="hero-cta" data-go="book">
+            Book an Appointment <b>→</b>
+          </button>
+          <div class="hero-trust">
+            ● Simple &nbsp; ● Accessible &nbsp; ● Convenient
+          </div>
         </div>
 
-        <div class="hero-graphic" aria-hidden="true">🏛️</div>
+        <div class="hero-art">
+          <div class="art-sun"></div>
+          <div class="art-building">
+            <div class="building-roof"></div>
+            <div class="building-top">🏛</div>
+            <div class="building-columns">
+              <i></i><i></i><i></i><i></i>
+            </div>
+            <div class="building-base"></div>
+          </div>
+          <div class="art-leaf leaf-one">✦</div>
+          <div class="art-leaf leaf-two">✦</div>
+        </div>
       </section>
 
-      <section class="auth-card">
-        <span class="eyebrow">WELCOME</span>
-        <h2>${mode === "login" ? tr("login") : tr("register")}</h2>
-        <p class="muted">
-          ${mode === "login"
-            ? "Access your appointments and updates."
-            : "Create an account to submit a request."}
+      <section class="quick-actions">
+        <button class="quick-card primary-quick" data-go="book">
+          <span>＋</span>
+          <b>Book Appointment</b>
+          <small>Choose department & time</small>
+        </button>
+
+        <button class="quick-card" data-go="history">
+          <span>▤</span>
+          <b>Track Request</b>
+          <small>View appointment status</small>
+        </button>
+
+        <button class="quick-card" data-go="services">
+          <span>▦</span>
+          <b>Explore Services</b>
+          <small>Browse service categories</small>
+        </button>
+      </section>
+
+      <section class="section-block">
+        <div class="section-heading">
+          <div>
+            <div class="eyebrow">FIND WHAT YOU NEED</div>
+            <h2>Explore Services</h2>
+            <p>Discover service categories available in this demo.</p>
+          </div>
+          <button class="text-link" data-go="services">View all →</button>
+        </div>
+
+        <div class="service-grid">
+          ${serviceGroups.slice(0, 4).map(serviceCard).join("")}
+        </div>
+      </section>
+
+      <section class="steps-section">
+        <div class="section-heading">
+          <div>
+            <div class="eyebrow">QUICK & SIMPLE</div>
+            <h2>How SevaSetu Works</h2>
+          </div>
+        </div>
+
+        <div class="steps-grid">
+          <div>
+            <span>01</span>
+            <b>Select a Department</b>
+            <p>Choose the office department related to your requirement.</p>
+          </div>
+          <div>
+            <span>02</span>
+            <b>Choose Date & Time</b>
+            <p>Select your preferred date and an available time slot.</p>
+          </div>
+          <div>
+            <span>03</span>
+            <b>Track Your Request</b>
+            <p>Submit your request and check its status in the app.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="help-banner">
+        <div>
+          <b>Need help getting started?</b>
+          <p>Sign in to book and manage your appointment requests.</p>
+        </div>
+        <button class="outline-light" data-go="book">Get Started →</button>
+      </section>
+
+    </main>
+  `, { nav: !!currentUser });
+}
+
+function serviceCard(s) {
+  return `
+    <button class="service-card" data-go="services">
+      <span class="service-icon">${s.icon}</span>
+      <b>${esc(s.name)}</b>
+      <small>${esc(s.desc)}</small>
+      <em>${esc(s.tag)} →</em>
+    </button>`;
+}
+
+function servicesView() {
+  frame(`
+    <main class="page">
+      <div class="page-intro">
+        <div class="eyebrow">CITIZEN SERVICE DIRECTORY</div>
+        <h1>Explore Services</h1>
+        <p>
+          Browse the service categories represented in this academic prototype.
+          Actual availability depends on configured departments.
         </p>
+      </div>
 
-        <form id="authForm">
-          ${mode === "register"
-            ? `<label>${tr("name")}</label>
-               <input name="name" autocomplete="name" required placeholder="Enter your full name">`
-            : ""
-          }
+      <div class="service-grid full-services">
+        ${serviceGroups.map(serviceCard).join("")}
+      </div>
 
-          <label>${tr("email")}</label>
-          <input name="email" type="email" autocomplete="email" required placeholder="you@example.com">
+      <div class="notice info-note">
+        These are illustrative service categories. SevaSetu is not connected
+        to government departments and does not issue certificates or process
+        official grievances.
+      </div>
 
-          <label>${tr("password")}</label>
-          <input name="password" type="password" minlength="6" autocomplete="current-password" required placeholder="Minimum 6 characters">
-
-          <button class="btn btn-primary btn-block">
-            ${mode === "login" ? tr("login") : tr("register")}
-          </button>
-
-          <p class="switch">
-            ${mode === "login"
-              ? `New here? <a id="switch">Create an account</a>`
-              : `Already registered? <a id="switch">Sign in</a>`
-            }
-          </p>
-
-          <div id="notice" class="notice" role="alert" aria-live="polite"></div>
-        </form>
+      <section class="help-banner">
+        <div>
+          <b>Need an office appointment?</b>
+          <p>Book a request with one of the configured departments.</p>
+        </div>
+        <button class="outline-light" data-go="book">Book now →</button>
       </section>
     </main>
   `);
+}
+
+function openAuth(nextMode = "login", destination = "book") {
+  mode = nextMode;
+  authReturn = destination;
+  activeTab = "auth";
+  authView();
+}
+
+function authView() {
+  frame(`
+    <main class="auth-page">
+      <div class="auth-illustration">
+        <div class="eyebrow light">WELCOME TO SEVASETU</div>
+        <h1>Services made<br><span>simpler.</span></h1>
+        <p>Sign in to request appointments and keep track of your bookings.</p>
+        <div class="auth-illustration-icon">🏛</div>
+      </div>
+
+      <section class="auth-card">
+        <div class="eyebrow">YOUR CITIZEN ACCOUNT</div>
+        <h2>${mode === "login" ? "Welcome back" : "Create your account"}</h2>
+        <p>${mode === "login" ? "Sign in to continue to your services." : "Register to start using SevaSetu."}</p>
+
+        <form id="authForm">
+          ${mode === "register" ? `
+            <label>Full name</label>
+            <input name="name" required placeholder="Enter your full name">
+          ` : ""}
+
+          <label>Email address</label>
+          <input name="email" type="email" required placeholder="name@example.com">
+
+          <label>Password</label>
+          <input name="password" type="password" minlength="6" required placeholder="At least 6 characters">
+
+          <button class="primary-button full-button" type="submit">
+            ${mode === "login" ? "Sign in" : "Create account"} <span>→</span>
+          </button>
+          <div class="form-error" id="notice"></div>
+        </form>
+
+        <p class="auth-switch">
+          ${
+            mode === "login"
+              ? `New to SevaSetu? <a id="switch">Create account</a>`
+              : `Already have an account? <a id="switch">Sign in</a>`
+          }
+        </p>
+
+        <button class="back-home" data-go="home">← Back to Home</button>
+      </section>
+    </main>
+  `, { nav: false });
 
   document.querySelector("#switch").onclick = () => {
     mode = mode === "login" ? "register" : "login";
     authView();
   };
 
-  document.querySelector("#authForm").onsubmit = async event => {
-    event.preventDefault();
+  document.querySelector("#authForm").onsubmit = async e => {
+    e.preventDefault();
 
-    const formData = new FormData(event.currentTarget);
+    const fd = new FormData(e.currentTarget);
+    const email = fd.get("email").trim();
+    const password = fd.get("password");
 
     try {
       if (mode === "register") {
-        const credential = await createUserWithEmailAndPassword(
-          auth,
-          formData.get("email").trim(),
-          formData.get("password")
-        );
-
+        const credential = await createUserWithEmailAndPassword(auth, email, password);
         await updateProfile(credential.user, {
-          displayName: formData.get("name").trim()
+          displayName: fd.get("name").trim()
         });
       } else {
-        await signInWithEmailAndPassword(
-          auth,
-          formData.get("email").trim(),
-          formData.get("password")
-        );
+        await signInWithEmailAndPassword(auth, email, password);
       }
-    } catch (error) {
-      notice(error.message);
+    } catch (err) {
+      const notice = document.querySelector("#notice");
+      if (notice) notice.textContent = err.message;
     }
   };
 }
 
-function notice(message, good = false) {
-  const element = document.querySelector("#notice");
-
-  if (element) {
-    element.textContent = message;
-    element.className = "notice " + (good ? "good" : "");
-  }
-}
-
-async function loadAppointments() {
-  const appointmentsQuery = isAdmin()
-    ? collection(db, "appointments")
-    : query(
-        collection(db, "appointments"),
-        where("userId", "==", currentUser.uid)
-      );
-
-  const snapshot = await getDocs(appointmentsQuery);
-
-  appointmentsCache = snapshot.docs
-    .map(item => ({ id: item.id, ...item.data() }))
-    .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
-
-  return appointmentsCache;
-}
-
-function nav() {
-  return `
-    <nav class="bottom-nav" aria-label="Main navigation">
-      ${[
-        ["home", "⌂", tr("home")],
-        ["services", "▦", tr("services")],
-        ["book", "＋", tr("book")],
-        ["requests", "▤", tr("requests")],
-        ["profile", "○", tr("profile")]
-      ].map(([id, icon, label]) => `
-        <button data-tab="${id}" class="nav-item ${activeTab === id ? "active" : ""}">
-          <span>${icon}</span>
-          <small>${label}</small>
-        </button>
-      `).join("")}
-    </nav>
-  `;
-}
-
-async function dashboard() {
-  applyAccessibility();
-
-  try {
-    await loadAppointments();
-  } catch (error) {
-    console.error(error);
-  }
-
-  const name = esc(
-    currentUser.displayName || currentUser.email.split("@")[0]
-  );
-
-  shell(`
-    <main class="app-main">
-      <div class="dash-top">
-        <div>
-          <span class="eyebrow">
-            ${isAdmin() ? tr("admin") : "CITIZEN DASHBOARD"}
-          </span>
-          <h1>${lang === "mr" ? "नमस्कार" : "Hello"}, ${name}</h1>
-          <p>${tr("subtitle")}</p>
-        </div>
-
-        <span class="user-chip">${esc(currentUser.email)}</span>
+function bookingView() {
+  frame(`
+    <main class="page">
+      <div class="page-intro">
+        <div class="eyebrow">APPOINTMENT SERVICES</div>
+        <h1>Book an Appointment</h1>
+        <p>Enter your details and submit an appointment request.</p>
       </div>
 
-      ${isAdmin()
-        ? adminView()
-        : `
-          <section class="welcome-card">
+      <div class="booking-layout">
+        <section class="content-card">
+          <div class="form-step">
+            <span>1</span>
             <div>
-              <span class="eyebrow light">SEVASETU SERVICES</span>
-              <h2>${tr("welcome")}</h2>
-              <p>${tr("subtitle")}</p>
-              <button class="btn btn-gold" data-goto="book">
-                ${tr("bookNow")} →
-              </button>
+              <b>Appointment details</b>
+              <small>Select department, service and preferred schedule.</small>
+            </div>
+          </div>
+
+          <form id="bookingForm">
+            <label>Department</label>
+            <select name="department" required>
+              ${departments.map(d => `<option>${esc(d)}</option>`).join("")}
+            </select>
+
+            <label>Service required</label>
+            <input name="service" required placeholder="e.g. Document verification">
+
+            <div class="form-two">
+              <div>
+                <label>Preferred date</label>
+                <input name="date" type="date" min="${today()}" required>
+              </div>
+              <div>
+                <label>Available time slot</label>
+                <select name="slot" required>
+                  ${slots.map(s => `<option>${s}</option>`).join("")}
+                </select>
+              </div>
             </div>
 
-            <div class="welcome-symbol">🌿</div>
-          </section>
+            <label>Mobile number</label>
+            <input name="phone" inputmode="numeric" pattern="[0-9]{10}" placeholder="10-digit mobile number" required>
 
-          <section class="stats-grid">
-            ${statCard("◷", tr("pending"), appointmentsCache.filter(a => a.status === "Pending").length)}
-            ${statCard("✓", tr("approved"), appointmentsCache.filter(a => a.status === "Approved").length)}
-            ${statCard("▣", tr("completed"), appointmentsCache.filter(a => a.status === "Completed").length)}
-          </section>
+            <label>Additional details <small>(optional)</small></label>
+            <textarea name="details" rows="3" placeholder="Add information relevant to your request"></textarea>
 
-          ${activeTab === "home" ? homeContent()
-            : activeTab === "services" ? servicesContent()
-            : activeTab === "book" ? bookingContent()
-            : activeTab === "requests" ? requestsContent()
-            : profileContent()
-          }
-        `
-      }
+            <button class="primary-button full-button" type="submit">
+              Submit Appointment Request <span>→</span>
+            </button>
+            <div id="notice" class="form-error"></div>
+          </form>
+        </section>
+
+        <aside class="side-info">
+          <span class="side-icon">▣</span>
+          <h3>Before you submit</h3>
+          <ul>
+            <li>Choose the correct department.</li>
+            <li>Check your date and time carefully.</li>
+            <li>Keep your booking ID for reference.</li>
+            <li>Your request remains pending until reviewed by the administrator.</li>
+          </ul>
+        </aside>
+      </div>
     </main>
-
-    ${nav()}
   `);
 
-  document.querySelectorAll("[data-tab]").forEach(button => {
-    button.onclick = () => {
-      activeTab = button.dataset.tab;
-      dashboard();
-    };
-  });
-
-  document.querySelectorAll("[data-goto]").forEach(button => {
-    button.onclick = () => {
-      activeTab = button.dataset.goto;
-      dashboard();
-    };
-  });
-
-  document.querySelector("#logout")?.addEventListener("click", () => signOut(auth));
-
-  document.querySelector("#bookingForm")?.addEventListener("submit", book);
-
-  document.querySelectorAll("[data-cancel]").forEach(button => {
-    button.onclick = () => cancelBooking(button.dataset.cancel);
-  });
-
-  document.querySelectorAll("[data-status]").forEach(select => {
-    select.onchange = () => updateStatus(select.dataset.status, select.value);
-  });
-
-  document.querySelector("#langInline")?.addEventListener("click", () => {
-    lang = lang === "en" ? "mr" : "en";
-    localStorage.setItem("ss-lang", lang);
-    dashboard();
-  });
-
-  document.querySelector("#logoutProfile")?.addEventListener("click", () => signOut(auth));
-  document.querySelector("#accessInline")?.addEventListener("click", accessibilityPanel);
+  document.querySelector("#bookingForm").onsubmit = book;
 }
 
-function statCard(icon, label, value) {
-  return `
-    <article class="stat-card">
-      <span>${icon}</span>
-      <div>
-        <small>${label}</small>
-        <b>${value}</b>
-      </div>
-    </article>
-  `;
-}
+async function book(e) {
+  e.preventDefault();
 
-function homeContent() {
-  const upcoming = appointmentsCache
-    .filter(a => ["Pending", "Approved"].includes(a.status))
-    .slice(0, 3);
-
-  const updates = appointmentsCache.slice(0, 4);
-
-  return `
-    <div class="content-grid">
-      <section class="surface">
-        <div class="section-title">
-          <div>
-            <span class="eyebrow">OVERVIEW</span>
-            <h2>${tr("upcoming")}</h2>
-          </div>
-
-          <button class="text-btn" data-goto="requests">View all →</button>
-        </div>
-
-        ${upcoming.length
-          ? upcoming.map(appointmentMini).join("")
-          : `
-            <div class="empty-state">
-              🌱
-              <b>${tr("empty")}</b>
-              <button class="btn btn-primary" data-goto="book">${tr("bookNow")}</button>
-            </div>
-          `
-        }
-      </section>
-
-      <section class="surface">
-        <div class="section-title">
-          <div>
-            <span class="eyebrow">LIVE UPDATES</span>
-            <h2>${tr("notifications")}</h2>
-          </div>
-
-          <span class="notification-count">${updates.length}</span>
-        </div>
-
-        ${updates.length
-          ? updates.map(appointment => `
-              <div class="update-row">
-                <span class="update-dot ${appointment.status.toLowerCase()}"></span>
-                <div>
-                  <b>${esc(appointment.bookingId)}</b>
-                  <p>${esc(appointment.department)} · ${esc(appointment.status)}</p>
-                  <small>${esc(appointment.date || "")}</small>
-                </div>
-              </div>
-            `).join("")
-          : `<p class="muted">${tr("notificationsEmpty")}</p>`
-        }
-      </section>
-    </div>
-
-    <section class="surface how-section">
-      <span class="eyebrow">SIMPLE PROCESS</span>
-      <h2>${tr("how")}</h2>
-
-      <div class="steps">
-        <div><i>01</i><b>${tr("step1")}</b></div>
-        <div><i>02</i><b>${tr("step2")}</b></div>
-        <div><i>03</i><b>${tr("step3")}</b></div>
-      </div>
-    </section>
-  `;
-}
-
-function appointmentMini(appointment) {
-  return `
-    <article class="appointment-mini">
-      <div>
-        <b>${esc(appointment.service || appointment.department)}</b>
-        <p>
-          ${esc(appointment.department)} ·
-          ${esc(appointment.date)} ·
-          ${esc(appointment.slot)}
-        </p>
-        <small>${esc(appointment.bookingId)}</small>
-      </div>
-
-      <span class="status ${appointment.status.toLowerCase()}">
-        ${esc(appointment.status)}
-      </span>
-    </article>
-  `;
-}
-
-function servicesContent() {
-  return `
-    <div class="page-heading">
-      <span class="eyebrow">CITIZEN SERVICES</span>
-      <h2>${tr("services")}</h2>
-      <p class="muted">Choose the relevant department to start a request.</p>
-    </div>
-
-    <div class="service-grid">
-      ${[
-        ["🏢", "Revenue Department", "Certificates, land and revenue-related enquiries"],
-        ["🏙️", "Municipal Corporation", "Civic services and local administration"],
-        ["✚", "Health Department", "Public health office enquiries"],
-        ["🎓", "Education Department", "Education-related office services"]
-      ].map(([icon, title, description]) => `
-        <button class="service-tile" data-goto="book">
-          <span>${icon}</span>
-          <b>${title}</b>
-          <small>${description}</small>
-          <em>Start request →</em>
-        </button>
-      `).join("")}
-    </div>
-
-    <p class="notice info">
-      Service categories are illustrative for this academic project.
-      No live government department integration is claimed.
-    </p>
-  `;
-}
-
-function bookingContent() {
-  return `
-    <div class="booking-layout">
-      <section class="surface">
-        <span class="eyebrow">NEW REQUEST · STEP 1 OF 1</span>
-        <h2>${tr("book")}</h2>
-        <p class="muted">Enter your details and submit your appointment request.</p>
-
-        <form id="bookingForm">
-          <div class="form-grid">
-            <div>
-              <label>${tr("department")}</label>
-              <select name="department" required>
-                ${departments.map(department => `<option>${department}</option>`).join("")}
-              </select>
-            </div>
-
-            <div>
-              <label>${tr("service")}</label>
-              <input name="service" required placeholder="e.g. Document verification">
-            </div>
-
-            <div>
-              <label>${tr("date")}</label>
-              <input name="date" type="date" min="${today()}" required>
-            </div>
-
-            <div>
-              <label>${tr("slot")}</label>
-              <select name="slot" required>
-                ${slots.map(slot => `<option>${slot}</option>`).join("")}
-              </select>
-            </div>
-
-            <div>
-              <label>${tr("phone")}</label>
-              <input name="phone" inputmode="numeric" pattern="[0-9]{10}" required placeholder="10-digit mobile number">
-            </div>
-
-            <div>
-              <label>${tr("details")}</label>
-              <input name="details" placeholder="Optional information">
-            </div>
-          </div>
-
-          <button class="btn btn-primary btn-block">${tr("confirm")}</button>
-          <div id="notice" class="notice" aria-live="polite"></div>
-        </form>
-      </section>
-
-      <aside class="side-help">
-        <span>🌿</span>
-        <h3>Before you book</h3>
-        <ul>
-          <li>Carry required original documents.</li>
-          <li>Arrive 10 minutes before your slot.</li>
-          <li>Keep your booking ID.</li>
-          <li>Requests are subject to office approval.</li>
-        </ul>
-      </aside>
-    </div>
-  `;
-}
-
-async function book(event) {
-  event.preventDefault();
-
-  const formData = new FormData(event.currentTarget);
-  const date = formData.get("date");
-  const slot = formData.get("slot");
-  const department = formData.get("department");
-  const message = document.querySelector("#notice");
+  const fd = new FormData(e.currentTarget);
+  const date = fd.get("date");
+  const slot = fd.get("slot");
+  const department = fd.get("department");
+  const notice = document.querySelector("#notice");
 
   try {
     const existing = await getDocs(
@@ -693,291 +509,271 @@ async function book(event) {
     );
 
     if (!existing.empty) {
-      message.textContent = "This slot is already requested. Please choose another slot.";
+      notice.textContent = "This slot is already requested. Please choose another slot.";
       return;
     }
 
-    const bookingId = makeId();
+    const ref = bookingId();
 
     await addDoc(collection(db, "appointments"), {
-      bookingId,
+      bookingId: ref,
       userId: currentUser.uid,
       userEmail: currentUser.email,
       citizenName: currentUser.displayName || "",
       department,
-      service: formData.get("service"),
+      service: fd.get("service"),
       date,
       slot,
-      phone: formData.get("phone"),
-      details: formData.get("details"),
+      phone: fd.get("phone"),
+      details: fd.get("details"),
       status: "Pending",
       createdAt: serverTimestamp()
     });
 
-    await loadAppointments();
-    activeTab = "requests";
-    dashboard();
-  } catch (error) {
-    message.textContent = error.message;
+    activeTab = "history";
+
+    frame(`
+      <main class="page">
+        <section class="success-card">
+          <div class="success-check">✓</div>
+          <div class="eyebrow">REQUEST SUBMITTED</div>
+          <h1>Appointment request received</h1>
+          <p>Your request has been saved. The administrator will review it.</p>
+
+          <div class="booking-reference">
+            <small>BOOKING REFERENCE</small>
+            <b>${esc(ref)}</b>
+            <small>Status: <strong>Pending</strong></small>
+          </div>
+
+          <button class="primary-button full-button" data-go="history">
+            View My Requests →
+          </button>
+          <button class="back-home" data-go="home">Return to Home</button>
+        </section>
+      </main>
+    `);
+
+  } catch (err) {
+    notice.textContent = err.message;
   }
 }
 
-function requestsContent() {
-  return `
-    <div class="surface">
-      <div class="section-title">
-        <div>
-          <span class="eyebrow">YOUR RECORDS</span>
-          <h2>${tr("history")}</h2>
-        </div>
+async function historyView() {
+  frame(`
+    <main class="page">
+      <div class="page-intro">
+        <div class="eyebrow">YOUR ACTIVITY</div>
+        <h1>My Requests</h1>
+        <p>View and track your appointment requests.</p>
       </div>
 
-      ${appointmentsCache.length
-        ? `
-          <div class="request-list">
-            ${appointmentsCache.map(appointment => `
-              <article class="request-card">
-                <div class="request-head">
-                  <div>
-                    <b>${esc(appointment.service || appointment.department)}</b>
-                    <small>${esc(appointment.bookingId)}</small>
-                  </div>
-
-                  <span class="status ${appointment.status.toLowerCase()}">
-                    ${esc(appointment.status)}
-                  </span>
-                </div>
-
-                <p>
-                  ${esc(appointment.department)} ·
-                  ${esc(appointment.date)} ·
-                  ${esc(appointment.slot)}
-                </p>
-
-                <div class="tracking">
-                  <div class="track-line">
-                    <i class="${["Pending", "Approved", "Completed"].includes(appointment.status) ? "done" : ""}"></i>
-                    <i class="${["Approved", "Completed"].includes(appointment.status) ? "done" : ""}"></i>
-                    <i class="${appointment.status === "Completed" ? "done" : ""}"></i>
-                  </div>
-
-                  <div class="track-labels">
-                    <span>Submitted</span>
-                    <span>Reviewed</span>
-                    <span>Completed</span>
-                  </div>
-                </div>
-
-                ${appointment.status === "Pending"
-                  ? `<button class="text-btn danger-text" data-cancel="${appointment.id}">
-                       ${tr("cancel")}
-                     </button>`
-                  : ""
-                }
-              </article>
-            `).join("")}
+      <section class="content-card">
+        <div class="section-heading compact">
+          <div>
+            <h2>Appointment history</h2>
+            <p>Your submitted requests and their latest status.</p>
           </div>
-        `
-        : `
-          <div class="empty-state">
-            🌱
-            <b>${tr("empty")}</b>
-            <button class="btn btn-primary" data-goto="book">${tr("bookNow")}</button>
-          </div>
-        `
-      }
-    </div>
-  `;
-}
-
-function profileContent() {
-  return `
-    <section class="surface profile-surface">
-      <div class="profile-avatar">
-        ${esc((currentUser.displayName || currentUser.email).slice(0, 1).toUpperCase())}
-      </div>
-
-      <h2>${esc(currentUser.displayName || "Citizen")}</h2>
-      <p>${esc(currentUser.email)}</p>
-
-      <div class="profile-row">
-        <span>Account</span>
-        <b>Citizen</b>
-      </div>
-
-      <div class="profile-row">
-        <span>Language / भाषा</span>
-        <button class="text-btn" id="langInline">
-          ${lang === "en" ? "English · मराठी" : "मराठी · English"}
-        </button>
-      </div>
-
-      <div class="profile-row">
-        <span>${tr("access")}</span>
-        <button class="text-btn" id="accessInline">Configure</button>
-      </div>
-
-      <button class="btn btn-outline" id="logoutProfile">${tr("logout")}</button>
-    </section>
-  `;
-}
-
-function adminView() {
-  return `
-    <section class="stats-grid">
-      ${statCard("◷", "Pending", appointmentsCache.filter(a => a.status === "Pending").length)}
-      ${statCard("✓", "Approved", appointmentsCache.filter(a => a.status === "Approved").length)}
-      ${statCard("▣", "Total requests", appointmentsCache.length)}
-    </section>
-
-    <section class="surface">
-      <div class="section-title">
-        <div>
-          <span class="eyebrow">ADMIN CONSOLE</span>
-          <h2>${tr("manage")}</h2>
         </div>
+        <div id="history-list" class="request-list">Loading your requests…</div>
+      </section>
+    </main>
+  `);
 
-        <button class="text-btn" id="logout">${tr("logout")}</button>
-      </div>
+  const target = document.querySelector("#history-list");
 
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Booking ID</th>
-              <th>Citizen</th>
-              <th>Department / Service</th>
-              <th>Date & slot</th>
-              <th>Status</th>
-              <th>Update</th>
-            </tr>
-          </thead>
+  try {
+    const snap = await getDocs(
+      query(collection(db, "appointments"), where("userId", "==", currentUser.uid))
+    );
 
-          <tbody>
-            ${appointmentsCache.length
-              ? appointmentsCache.map(appointment => `
-                  <tr>
-                    <td><b>${esc(appointment.bookingId)}</b></td>
-                    <td>
-                      ${esc(appointment.citizenName)}
-                      <small>${esc(appointment.userEmail)}</small>
-                    </td>
-                    <td>
-                      ${esc(appointment.department)}
-                      <small>${esc(appointment.service)}</small>
-                    </td>
-                    <td>
-                      ${esc(appointment.date)}
-                      <small>${esc(appointment.slot)}</small>
-                    </td>
-                    <td>
-                      <span class="status ${appointment.status.toLowerCase()}">
-                        ${esc(appointment.status)}
-                      </span>
-                    </td>
-                    <td>
-                      <select data-status="${appointment.id}">
-                        ${["Pending", "Approved", "Rejected", "Completed", "Cancelled"].map(status => `
-                          <option ${appointment.status === status ? "selected" : ""}>
-                            ${status}
-                          </option>
-                        `).join("")}
-                      </select>
-                    </td>
-                  </tr>
-                `).join("")
-              : `<tr><td colspan="6">No requests found.</td></tr>`
+    const rows = snap.docs
+      .map(d => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+
+    target.innerHTML = rows.length
+      ? rows.map(a => `
+          <article class="request-card">
+            <div class="request-top">
+              <b>${esc(a.department)}</b>
+              <span class="status ${String(a.status).toLowerCase()}">${esc(a.status)}</span>
+            </div>
+            <p>${esc(a.service || "Appointment request")}</p>
+            <div class="request-meta">
+              <span>▣ ${esc(a.date || "")}</span>
+              <span>◷ ${esc(a.slot || "")}</span>
+            </div>
+            <small>Reference: ${esc(a.bookingId || "")}</small>
+            ${
+              a.status === "Pending"
+                ? `<button class="cancel-link" data-cancel="${a.id}">Cancel request</button>`
+                : ""
             }
-          </tbody>
-        </table>
+          </article>
+        `).join("")
+      : `
+        <div class="empty-state">
+          <span>▤</span>
+          <b>No requests yet</b>
+          <p>Your appointment requests will appear here.</p>
+          <button class="primary-button" data-go="book">Book an Appointment</button>
+        </div>
+      `;
+
+    target.querySelectorAll("[data-cancel]").forEach(button => {
+      button.onclick = async () => {
+        if (confirm("Cancel this pending request?")) {
+          await updateDoc(doc(db, "appointments", button.dataset.cancel), {
+            status: "Cancelled"
+          });
+          historyView();
+        }
+      };
+    });
+
+  } catch (err) {
+    target.textContent = err.message;
+  }
+}
+
+async function adminPanel() {
+  frame(`
+    <main class="page">
+      <div class="page-intro">
+        <div class="eyebrow">ADMINISTRATION</div>
+        <h1>Appointment Dashboard</h1>
+        <p>Review citizen appointment requests and update their status.</p>
       </div>
 
-      <div id="notice" class="notice"></div>
-    </section>
-  `;
-}
+      <section class="content-card">
+        <div class="admin-heading">
+          <div>
+            <h2>All appointment requests</h2>
+            <p>Only authorized administrator accounts can access this screen.</p>
+          </div>
+          <span class="admin-tag">ADMIN</span>
+        </div>
 
-async function cancelBooking(id) {
-  if (!confirm("Cancel this appointment request?")) return;
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Reference / Citizen</th>
+                <th>Department / Service</th>
+                <th>Date / Slot</th>
+                <th>Status</th>
+                <th>Update</th>
+              </tr>
+            </thead>
+            <tbody id="adminRows">
+              <tr><td colspan="5">Loading…</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div id="notice" class="form-error"></div>
+      </section>
+    </main>
+  `);
+
+  const target = document.querySelector("#adminRows");
 
   try {
-    await updateDoc(doc(db, "appointments", id), {
-      status: "Cancelled"
+    const snap = await getDocs(collection(db, "appointments"));
+
+    const rows = snap.docs
+      .map(d => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+
+    target.innerHTML = rows.length
+      ? rows.map(a => `
+          <tr>
+            <td>
+              <b>${esc(a.bookingId)}</b>
+              <small>${esc(a.citizenName || a.userEmail || "")}</small>
+            </td>
+            <td>
+              ${esc(a.department)}
+              <small>${esc(a.service)}</small>
+            </td>
+            <td>
+              ${esc(a.date)}
+              <small>${esc(a.slot)}</small>
+            </td>
+            <td>
+              <span class="status ${String(a.status).toLowerCase()}">${esc(a.status)}</span>
+            </td>
+            <td>
+              <select data-status="${a.id}" class="status-select">
+                ${["Pending", "Approved", "Rejected", "Completed", "Cancelled"].map(s =>
+                  `<option ${a.status === s ? "selected" : ""}>${s}</option>`
+                ).join("")}
+              </select>
+            </td>
+          </tr>
+        `).join("")
+      : `<tr><td colspan="5">No appointment requests found.</td></tr>`;
+
+    target.querySelectorAll("[data-status]").forEach(select => {
+      select.onchange = async () => {
+        try {
+          await updateDoc(doc(db, "appointments", select.dataset.status), {
+            status: select.value
+          });
+          adminPanel();
+        } catch (err) {
+          document.querySelector("#notice").textContent = err.message;
+        }
+      };
     });
 
-    await loadAppointments();
-    dashboard();
-  } catch (error) {
-    alert(error.message);
+  } catch (err) {
+    target.innerHTML = `<tr><td colspan="5">${esc(err.message)}</td></tr>`;
   }
 }
 
-async function updateStatus(id, status) {
-  try {
-    await updateDoc(doc(db, "appointments", id), {
-      status
-    });
+function profileView() {
+  frame(`
+    <main class="page">
+      <div class="page-intro">
+        <div class="eyebrow">ACCOUNT</div>
+        <h1>My Profile</h1>
+        <p>Manage your SevaSetu account.</p>
+      </div>
 
-    await loadAppointments();
-    dashboard();
-  } catch (error) {
-    notice(error.message);
-  }
-}
+      <section class="content-card profile-card">
+        <div class="profile-avatar">
+          ${esc((currentUser.displayName || currentUser.email || "U").slice(0, 1).toUpperCase())}
+        </div>
+        <h2>${esc(currentUser.displayName || "SevaSetu User")}</h2>
+        <p>${esc(currentUser.email)}</p>
 
-function accessibilityPanel() {
-  const oldPanel = document.querySelector(".access-panel");
+        <div class="profile-row">
+          <span>Account type</span>
+          <b>${isAdmin() ? "Administrator" : "Citizen user"}</b>
+        </div>
+        <div class="profile-row">
+          <span>Authentication</span>
+          <b>Firebase account</b>
+        </div>
 
-  if (oldPanel) {
-    oldPanel.remove();
-    return;
-  }
-
-  const panel = document.createElement("section");
-  panel.className = "access-panel";
-  panel.setAttribute("aria-label", "Accessibility settings");
-
-  panel.innerHTML = `
-    <b>${tr("access")}</b>
-    <button id="smallerText" aria-label="Decrease text size">A−</button>
-    <button id="largerText">${tr("larger")} A+</button>
-    <button id="contrastToggle">
-      ${tr("contrast")}: ${highContrast ? "ON" : "OFF"}
-    </button>
-    <button id="closeAccess" aria-label="Close">×</button>
-  `;
-
-  document.body.append(panel);
-
-  panel.querySelector("#smallerText").onclick = () => {
-    textScale = Math.max(0.9, textScale - 0.1);
-    localStorage.setItem("ss-scale", textScale);
-    applyAccessibility();
-  };
-
-  panel.querySelector("#largerText").onclick = () => {
-    textScale = Math.min(1.3, textScale + 0.1);
-    localStorage.setItem("ss-scale", textScale);
-    applyAccessibility();
-  };
-
-  panel.querySelector("#contrastToggle").onclick = () => {
-    highContrast = !highContrast;
-    localStorage.setItem("ss-contrast", highContrast ? "1" : "0");
-    applyAccessibility();
-  };
-
-  panel.querySelector("#closeAccess").onclick = () => panel.remove();
+        <button class="logout-button" data-action="logout">Sign out</button>
+      </section>
+    </main>
+  `);
 }
 
 onAuthStateChanged(auth, user => {
   currentUser = user;
 
   if (user) {
-    activeTab = isAdmin() ? "admin" : "home";
-    dashboard();
-  } else {
-    appointmentsCache = [];
-    authView();
+    if (user.email?.toLowerCase() === ADMIN_EMAIL) {
+      activeTab = "admin";
+    } else {
+      activeTab = authReturn || "home";
+    }
+  } else if (activeTab !== "auth") {
+    activeTab = "home";
   }
+
+  render();
 });
