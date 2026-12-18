@@ -1,4 +1,3 @@
-
 import "./style.css";
 import { auth, db } from "./firebase.js";
 import {
@@ -184,113 +183,183 @@ function render() {
   return homeView();
 }
 
-function homeView() {
+async function homeView() {
+  if (!currentUser) {
+    frame(`
+      <main class="page home-page citizen-dashboard">
+        <section class="citizen-hero">
+          <div>
+            <span class="citizen-eyebrow">WELCOME TO SEVASETU</span>
+            <h1>Government services,<br><span>made simpler.</span></h1>
+            <p>Explore citizen service categories, request office appointments and track your appointment status in one place.</p>
+            <button class="citizen-primary-btn" data-action="login">Get Started →</button>
+            <div class="citizen-trust"><span>✓ Easy booking</span><span>✓ Appointment tracking</span><span>✓ Simple access</span></div>
+          </div>
+          <div class="citizen-hero-art">🏛️</div>
+        </section>
+        <section class="citizen-section">
+          <div class="citizen-section-heading"><div><span class="citizen-eyebrow">WHAT YOU CAN DO</span><h2>Citizen Services</h2></div><button class="citizen-text-btn" data-go="services">View all →</button></div>
+          <div class="service-grid">${serviceGroups.slice(0, 4).map(serviceCard).join("")}</div>
+        </section>
+        <section class="citizen-info-grid">
+          <article class="citizen-info-card"><span>01</span><h3>Choose a service</h3><p>Select the department related to your requirement.</p></article>
+          <article class="citizen-info-card"><span>02</span><h3>Book a slot</h3><p>Choose your preferred date and available time slot.</p></article>
+          <article class="citizen-info-card"><span>03</span><h3>Track your request</h3><p>View the latest status of your submitted appointment.</p></article>
+        </section>
+        <section class="citizen-notice"><div class="citizen-notice-icon">ℹ</div><div><b>Important information</b><p>SevaSetu is an academic project prototype. It is not an official government portal and does not issue government certificates.</p></div></section>
+      </main>
+    `, { nav: false });
+    return;
+  }
+
+  const userName = currentUser.displayName || (currentUser.email ? currentUser.email.split("@")[0] : "Citizen");
   frame(`
-    <main class="page home-page">
-
-      <section class="welcome-hero">
-        <div class="hero-copy">
-          <div class="eyebrow light">A SIMPLER WAY TO ACCESS SERVICES</div>
-          <h1>Welcome to<br><span>SevaSetu</span></h1>
-          <p>
-            Your convenient platform to explore citizen services
-            and request government office appointments.
-          </p>
-          <button class="hero-cta" data-go="book">
-            Book an Appointment <b>→</b>
-          </button>
-          <div class="hero-trust">
-            ● Simple &nbsp; ● Accessible &nbsp; ● Convenient
-          </div>
+    <main class="page citizen-dashboard">
+      <section class="citizen-dashboard-hero">
+        <div class="citizen-dashboard-copy">
+          <span class="citizen-eyebrow">CITIZEN DASHBOARD</span>
+          <h1>Namaste, ${esc(userName)} <span>👋</span></h1>
+          <p>Welcome back! Here's an overview of your SevaSetu activity.</p>
+          <button class="citizen-primary-btn" data-go="book">+ Book an Appointment</button>
         </div>
-
-        <div class="hero-art">
-          <div class="art-sun"></div>
-          <div class="art-building">
-            <div class="building-roof"></div>
-            <div class="building-top">🏛</div>
-            <div class="building-columns">
-              <i></i><i></i><i></i><i></i>
-            </div>
-            <div class="building-base"></div>
-          </div>
-          <div class="art-leaf leaf-one">✦</div>
-          <div class="art-leaf leaf-two">✦</div>
-        </div>
+        <div class="citizen-dashboard-art"><div class="citizen-art-circle">🏛️</div><span class="citizen-art-star star-one">✦</span><span class="citizen-art-star star-two">✦</span></div>
       </section>
 
-      <section class="quick-actions">
-        <button class="quick-card primary-quick" data-go="book">
-          <span>＋</span>
-          <b>Book Appointment</b>
-          <small>Choose department & time</small>
-        </button>
-
-        <button class="quick-card" data-go="history">
-          <span>▤</span>
-          <b>Track Request</b>
-          <small>View appointment status</small>
-        </button>
-
-        <button class="quick-card" data-go="services">
-          <span>▦</span>
-          <b>Explore Services</b>
-          <small>Browse service categories</small>
-        </button>
+      <section class="citizen-section">
+        <div class="citizen-section-heading"><div><span class="citizen-eyebrow">YOUR ACTIVITY</span><h2>Application Summary</h2></div><button class="citizen-text-btn" data-go="history">View history →</button></div>
+        <div class="citizen-stats-grid">
+          <article class="citizen-stat-card"><div class="citizen-stat-top"><span>Total Requests</span><span class="citizen-stat-icon total-icon">▤</span></div><strong id="citizenTotal">—</strong><small>All submitted requests</small></article>
+          <article class="citizen-stat-card"><div class="citizen-stat-top"><span>Pending</span><span class="citizen-stat-icon pending-icon">◷</span></div><strong id="citizenPending">—</strong><small>Waiting for review</small></article>
+          <article class="citizen-stat-card"><div class="citizen-stat-top"><span>Approved</span><span class="citizen-stat-icon approved-icon">✓</span></div><strong id="citizenApproved">—</strong><small>Approved requests</small></article>
+          <article class="citizen-stat-card"><div class="citizen-stat-top"><span>Rejected</span><span class="citizen-stat-icon rejected-icon">!</span></div><strong id="citizenRejected">—</strong><small>Requests not approved</small></article>
+        </div>
+        <p id="citizenStatsMessage" class="citizen-loading">Loading your application summary...</p>
       </section>
 
-      <section class="section-block">
-        <div class="section-heading">
-          <div>
-            <div class="eyebrow">FIND WHAT YOU NEED</div>
-            <h2>Explore Services</h2>
-            <p>Discover service categories available in this demo.</p>
-          </div>
-          <button class="text-link" data-go="services">View all →</button>
-        </div>
-
-        <div class="service-grid">
-          ${serviceGroups.slice(0, 4).map(serviceCard).join("")}
-        </div>
+      <section class="citizen-section">
+        <div class="citizen-section-heading"><div><span class="citizen-eyebrow">STAY PREPARED</span><h2>Upcoming Appointment</h2></div><span class="citizen-live-label">YOUR SCHEDULE</span></div>
+        <div id="citizenUpcoming" class="citizen-upcoming-card"><div class="citizen-loading">Checking your appointments...</div></div>
       </section>
 
-      <section class="steps-section">
-        <div class="section-heading">
-          <div>
-            <div class="eyebrow">QUICK & SIMPLE</div>
-            <h2>How SevaSetu Works</h2>
-          </div>
-        </div>
-
-        <div class="steps-grid">
-          <div>
-            <span>01</span>
-            <b>Select a Department</b>
-            <p>Choose the office department related to your requirement.</p>
-          </div>
-          <div>
-            <span>02</span>
-            <b>Choose Date & Time</b>
-            <p>Select your preferred date and an available time slot.</p>
-          </div>
-          <div>
-            <span>03</span>
-            <b>Track Your Request</b>
-            <p>Submit your request and check its status in the app.</p>
-          </div>
-        </div>
+      <section class="citizen-section">
+        <div class="citizen-section-heading"><div><span class="citizen-eyebrow">QUICK ACCESS</span><h2>What do you need today?</h2><p>Quickly access the available service categories.</p></div><button class="citizen-text-btn" data-go="services">All services →</button></div>
+        <div class="service-grid citizen-service-grid">${serviceGroups.slice(0, 4).map(serviceCard).join("")}</div>
       </section>
 
-      <section class="help-banner">
-        <div>
-          <b>Need help getting started?</b>
-          <p>Sign in to book and manage your appointment requests.</p>
-        </div>
-        <button class="outline-light" data-go="book">Get Started →</button>
+      <section class="citizen-section">
+        <div class="citizen-section-heading"><div><span class="citizen-eyebrow">LATEST UPDATES</span><h2>Recent Activity</h2></div><button class="citizen-text-btn" data-go="history">See all →</button></div>
+        <div id="citizenRecentActivity" class="citizen-activity-list"><div class="citizen-loading">Loading recent activity...</div></div>
       </section>
 
+      <section class="citizen-bottom-grid">
+        <article class="citizen-notice-card"><div class="citizen-card-icon">📢</div><div><span class="citizen-eyebrow">IMPORTANT INFORMATION</span><h3>Before visiting an office</h3><p>Keep your appointment reference number and relevant documents ready. Check your appointment status before visiting.</p></div></article>
+        <article class="citizen-notice-card support-card"><div class="citizen-card-icon">💬</div><div><span class="citizen-eyebrow">NEED ASSISTANCE?</span><h3>We're here to help</h3><p>Review your appointment history or explore the available service categories.</p><button class="citizen-text-btn" data-go="history">Check my requests →</button></div></article>
+      </section>
+      <section class="citizen-disclaimer">SevaSetu is an academic project prototype, not an official government portal. Service categories are illustrative.</section>
     </main>
-  `, { nav: !!currentUser });
+  `);
+
+  const totalEl = document.querySelector("#citizenTotal");
+  const pendingEl = document.querySelector("#citizenPending");
+  const approvedEl = document.querySelector("#citizenApproved");
+  const rejectedEl = document.querySelector("#citizenRejected");
+  const messageEl = document.querySelector("#citizenStatsMessage");
+  const upcomingEl = document.querySelector("#citizenUpcoming");
+  const recentEl = document.querySelector("#citizenRecentActivity");
+
+  const formatDate = value => {
+    if (!value) return "Date not available";
+    const date = new Date(value + "T00:00:00");
+    return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  };
+  const statusClass = status => String(status || "Pending").toLowerCase().replace(/\s+/g, "-");
+
+  try {
+    const snapshot = await getDocs(query(collection(db, "appointments"), where("userId", "==", currentUser.uid)));
+        if (!document.querySelector("#citizenTotal")) return;
+
+    const appointments = snapshot.docs.map(item => ({ id: item.id, ...item.data() }));
+    totalEl.textContent = appointments.length;
+    pendingEl.textContent = appointments.filter(a => a.status === "Pending").length;
+    approvedEl.textContent = appointments.filter(a => a.status === "Approved").length;
+    rejectedEl.textContent = appointments.filter(a => a.status === "Rejected").length;
+    messageEl.textContent = appointments.length
+      ? "Your appointment information is up to date."
+      : "You have not submitted any appointment requests yet.";
+
+    const upcoming = appointments
+      .filter(a => a.date >= today() && ["Pending", "Approved"].includes(a.status))
+      .sort((a, b) => {
+        const dateCompare = (a.date || "").localeCompare(b.date || "");
+        return dateCompare || (a.slot || "").localeCompare(b.slot || "");
+      })[0];
+
+    upcomingEl.innerHTML = upcoming ? `
+      <div class="citizen-upcoming-main">
+        <div class="citizen-upcoming-icon">📅</div>
+        <div class="citizen-upcoming-details">
+          <span class="citizen-eyebrow">NEXT APPOINTMENT</span>
+          <h3>${esc(upcoming.service || "Appointment Request")}</h3>
+          <p>${esc(upcoming.department || "Department")}</p>
+          <div class="citizen-appointment-meta">
+            <span>▣ ${esc(formatDate(upcoming.date))}</span>
+            <span>◷ ${esc(upcoming.slot || "Time not available")}</span>
+          </div>
+          <small>Reference: ${esc(upcoming.bookingId || "N/A")}</small>
+        </div>
+      </div>
+      <div class="citizen-upcoming-side">
+        <span class="status ${statusClass(upcoming.status)}">${esc(upcoming.status)}</span>
+        <button class="citizen-outline-btn" data-go="history">Track request →</button>
+      </div>
+    ` : `
+      <div class="citizen-empty-upcoming">
+        <div class="citizen-empty-icon">🗓️</div>
+        <div>
+          <h3>No upcoming appointments</h3>
+          <p>Your future pending or approved appointments will appear here.</p>
+        </div>
+        <button class="citizen-primary-btn" data-go="book">Book an Appointment →</button>
+      </div>
+    `;
+
+    const recent = [...appointments]
+      .sort((a, b) => {
+        const createdA = a.createdAt?.seconds || 0;
+        const createdB = b.createdAt?.seconds || 0;
+        if (createdA && createdB) return createdB - createdA;
+        return (b.date || "").localeCompare(a.date || "");
+      })
+      .slice(0, 5);
+
+    recentEl.innerHTML = recent.length ? recent.map(a => `
+      <article class="citizen-activity-item">
+        <div class="citizen-activity-icon">▤</div>
+        <div class="citizen-activity-content">
+          <b>${esc(a.service || "Appointment Request")}</b>
+          <p>${esc(a.department || "Department")} · ${esc(formatDate(a.date))}</p>
+          <small>Reference: ${esc(a.bookingId || "N/A")}</small>
+        </div>
+        <span class="status ${statusClass(a.status)}">${esc(a.status || "Pending")}</span>
+      </article>
+    `).join("") : `
+      <div class="citizen-empty-activity">
+        <span>▤</span>
+        <b>No recent activity</b>
+        <p>Your submitted appointment requests will appear here.</p>
+        <button class="citizen-text-btn" data-go="book">Create your first request →</button>
+      </div>
+    `;
+  } catch (error) {
+    if (messageEl) messageEl.textContent = "Unable to load appointment information. Please try again.";
+    if (upcomingEl) upcomingEl.innerHTML = `
+      <div class="citizen-error">
+        Could not load upcoming appointments. Please check your connection and try again.
+      </div>`;
+    if (recentEl) recentEl.innerHTML = `
+      <div class="citizen-error">Could not load recent activity.</div>`;
+    console.error("Citizen dashboard error:", error);
+  }
 }
 
 function serviceCard(s) {
@@ -525,7 +594,7 @@ async function book(e) {
       date,
       slot,
       phone: fd.get("phone"),
-      details: fd.get("details"),
+            details: fd.get("details"),
       status: "Pending",
       createdAt: serverTimestamp()
     });

@@ -183,3 +183,111 @@ td small{display:block;color:#91a0ad;margin-top:5px}
 .request-meta{flex-wrap:wrap;gap:10px}
 .success-card{margin:30px 15px;padding:25px}
 }
+/* SEVASETU CITIZEN DASHBOARD - EMERALD + CREAM */
+
+.citizen-dashboard{padding-top:28px;padding-bottom:50px}
+.citizen-hero,.citizen-dashboard-hero{background:linear-gradient(120deg,#073f35,#08745e);color:#fff;border-radius:25px;padding:42px;display:flex;align-items:center;justify-content:space-between;gap:25px;overflow:hidden;margin-bottom:38px;min-height:260px}
+.citizen-hero h1,.citizen-dashboard-hero h1{font-size:clamp(30px,4vw,43px);line-height:1.16;margin:14px 0;letter-spacing:-1.3px}
+.citizen-hero h1 span,.citizen-dashboard-hero h1 span{color:#b8e5c8}
+.citizen-hero p,.citizen-dashboard-hero p{color:#d4e9df;max-width:520px;line-height:1.7;margin-bottom:22px}
+.citizen-eyebrow{display:inline-block;font-size:10px;font-weight:800;letter-spacing:2px;color:#398b70}
+.citizen-dashboard-hero .citizen-eyebrow,.citizen-hero .citizen-eyebrow{color:#b8e5c8}
+.citizen-primary-btn{border:0;background:#d4edda;color:#064b3c;padding:13px 21px;border-radius:10px;font-weight:800;font-size:13px;cursor:pointer;transition:.2s}
+.citizen-primary-btn:hover{background:#fff;transform:translateY(-2px)}
+.citizen-trust{display:flex;flex-wrap:wrap;gap:17px;margin-top:24px;color:#d6eee1;font-size:11px;font-weight:600}
+.citizen-hero-art{width:190px;height:190px;flex-shrink:0;border-radius:50%;background:#ffffff1f;display:grid;place-items:center;font-size:88px}
+.citizen-dashboard-art{position:relative;width:190px;height:190px;flex-shrink:0;display:grid;place-items:center}
+.citizen-art-circle{height:150px;width:150px;border-radius:50%;display:grid;place-items:center;background:#ffffff21;font-size:76px}
+.citizen-art-star{position:absolute;color:#d5efb5;font-size:25px}
+.star-one{top:10px;right:20px}
+.star-two{bottom:20px;left:8px}
+.citizen-section{margin:34px 0}
+.citizen-section-heading{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-bottom:19px}
+.citizen-section-heading h2{font-size:23px;color:#153e32;margin:6px 0}
+.citizen-section-heading p{color:#78847e;font-size:13px;margin:5px 0 0}
+.citizen-text-btn{background:transparent;border:0;color:#08745e;font-size:12px;font-weight:800;cursor:pointer;padding:8px 0}
+.citizen-text-btn:hover{color:#064b3c;text-decoration:underline}
+.citizen-stats-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px}
+.citizen-stat-card{background:#fff;border:1px solid #e7eee8;border-radius:17px;padding:20px;box-shadow:0 5px 20px #1341300a;transition:.2s}
+.citizen-stat-card:hover{transform:translateY(-3px);box-shadow:0 9px 25px #13413014}
+.citizen-stat-top{display:flex;justify-content:space-between;align-items:center;gap:8px;color:#6c7971;font-size:12px;font-weight:700}
+.citizen-stat-card strong{display:block;font-size:34px;color:#173f32;margin:15px 0 5px}
+.citizen-stat-card small{color:#89948d;font-size:11px}
+.citizen-stat-icon{height:36px;width:36px;display:grid;place-items:center;border-radius:11px;font-size:17px;font-weight:800}
+.total-icon{color:#277c9b;background:#e5f4f8}
+.pending-icon{color:#a36a0c;background:#fff3d9}
+.approved-icon{color:#148052;background:#e2f5e9}
+.rejected-icon{color:#b54747;background:#fceaea}
+.citizen-loading{color:#85928a;font-size:12px;padding:12px 0}
+.citizen-live-label{color:#08745e;background:#e7f5eb;padding:8px 12px;border-radius:20px;font-size:9px;font-weight:800;letter-spacing:1px}
+.citizen-upcoming-card{background:#fff;border:1px solid #e4eee6;border-radius:18px;padding:24px;display:flex;justify-content:space-between;align-items:center;gap:20px;box-shadow:0 5px 20px #1341300a}
+.citizen-upcoming-main{display:flex;align-items:flex-start;gap:18px}
+.citizen-upcoming-icon{height:54px;width:54px;display:grid;place-items:center;background:#e9f5ed;border-radius:15px;font-size:25px;flex-shrink:0}
+.citizen-upcoming-details h3{margin:7px 0;font-size:18px;color:#183e32}
+.citizen-upcoming-details p{margin:0 0 13px;color:#77847b;font-size:12px}
+.citizen-appointment-meta{display:flex;flex-wrap:wrap;gap:17px;margin-bottom:12px;color:#4e6559;font-size:12px}
+.citizen-upcoming-details small{color:#8b958e;font-size:10px}
+.citizen-upcoming-side{display:flex;flex-direction:column;align-items:flex-end;gap:16px}
+.citizen-outline-btn{background:#fff;border:1px solid #168268;color:#08745e;padding:10px 15px;border-radius:9px;font-size:11px;font-weight:800;cursor:pointer}
+.citizen-outline-btn:hover{background:#e9f5ed}
+.citizen-empty-upcoming{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.citizen-empty-icon{font-size:38px}
+.citizen-empty-upcoming h3{margin:0 0 6px;color:#183e32}
+.citizen-empty-upcoming p{color:#7e8a82;font-size:12px;margin:0}
+.citizen-activity-list{background:#fff;border:1px solid #e6eee7;border-radius:17px;padding:0 20px}
+.citizen-activity-item{display:flex;align-items:center;gap:15px;padding:17px 0;border-bottom:1px solid #edf1ed}
+.citizen-activity-item:last-child{border-bottom:0}
+.citizen-activity-icon{width:42px;height:42px;border-radius:12px;background:#e9f5ed;display:grid;place-items:center;color:#08745e;font-size:17px;flex-shrink:0}
+.citizen-activity-content{flex:1;min-width:0}
+.citizen-activity-content b{color:#244b3b;font-size:13px}
+.citizen-activity-content p{color:#79867e;font-size:11px;margin:5px 0}
+.citizen-activity-content small{color:#9aa39d;font-size:10px}
+.citizen-empty-activity{text-align:center;padding:30px 15px;color:#829087}
+.citizen-empty-activity>span{display:block;font-size:32px;margin-bottom:10px}
+.citizen-empty-activity b{color:#244b3b}
+.citizen-empty-activity p{font-size:12px}
+.citizen-bottom-grid{display:grid;grid-template-columns:1fr 1fr;gap:17px;margin:35px 0}
+.citizen-notice-card{background:#f0f7ef;border:1px solid #e2eee2;border-radius:17px;padding:23px;display:flex;gap:15px;align-items:flex-start}
+.support-card{background:#f6f4e9;border-color:#eee9d7}
+.citizen-card-icon{font-size:26px}
+.citizen-notice-card h3{color:#1c4636;margin:8px 0;font-size:16px}
+.citizen-notice-card p{color:#718078;font-size:12px;line-height:1.7;margin:0}
+.citizen-disclaimer{text-align:center;color:#89948c;font-size:10px;padding:20px 0;border-top:1px solid #e7eee8}
+.citizen-notice{display:flex;align-items:flex-start;gap:14px;padding:20px;border-radius:15px;background:#f0f7ef;border:1px solid #e0eee1;margin:30px 0}
+.citizen-notice-icon{color:#08745e;font-size:22px}
+.citizen-notice b{color:#194b39}
+.citizen-notice p{color:#718078;font-size:12px;line-height:1.7;margin:6px 0 0}
+.citizen-info-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:15px;margin:30px 0}
+.citizen-info-card{padding:22px;background:#fff;border:1px solid #e6eee7;border-radius:16px}
+.citizen-info-card>span{color:#168268;font-weight:900;font-size:13px}
+.citizen-info-card h3{color:#194333;font-size:16px;margin:12px 0 7px}
+.citizen-info-card p{color:#7c8981;font-size:12px;line-height:1.6;margin:0}
+.citizen-error{color:#a13c3c;background:#fff0f0;border-radius:10px;padding:15px;font-size:12px}
+.citizen-service-grid .service-card{transition:transform .2s,box-shadow .2s}
+.citizen-service-grid .service-card:hover{transform:translateY(-4px);box-shadow:0 10px 25px #144b320f}
+
+@media(max-width:850px){
+  .citizen-stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .citizen-hero,.citizen-dashboard-hero{padding:30px}
+  .citizen-hero-art,.citizen-dashboard-art{width:130px;height:130px}
+  .citizen-art-circle{width:110px;height:110px;font-size:55px}
+}
+
+@media(max-width:600px){
+  .citizen-dashboard{padding-top:16px}
+  .citizen-hero,.citizen-dashboard-hero{padding:25px 20px;border-radius:18px;min-height:auto}
+  .citizen-hero h1,.citizen-dashboard-hero h1{font-size:29px}
+  .citizen-hero-art,.citizen-dashboard-art{display:none}
+  .citizen-stats-grid{gap:10px}
+  .citizen-stat-card{padding:14px}
+  .citizen-stat-card strong{font-size:28px}
+  .citizen-section-heading h2{font-size:19px}
+  .citizen-upcoming-card{align-items:flex-start;flex-direction:column;padding:17px}
+  .citizen-upcoming-side{align-items:flex-start;flex-direction:row;flex-wrap:wrap}
+  .citizen-bottom-grid,.citizen-info-grid{grid-template-columns:1fr}
+  .citizen-activity-item{gap:10px}
+  .citizen-activity-item .status{font-size:9px}
+  .citizen-trust{gap:9px;font-size:10px}
+  .citizen-empty-upcoming{align-items:flex-start}
+  .citizen-section{margin:26px 0}
+}
