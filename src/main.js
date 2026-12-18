@@ -15,7 +15,8 @@ import {
   where,
   doc,
   updateDoc,
-  serverTimestamp
+  serverTimestamp,
+  runTransaction
 } from "firebase/firestore";
 
 const ADMIN_EMAIL = "admin@sevasetu.in";
@@ -681,57 +682,101 @@ function bookingView() {
   document.querySelector("#bookingForm").onsubmit = book;
 }
 
+
 async function book(e) {
   e.preventDefault();
 
   const fd = new FormData(e.currentTarget);
+
   const date = fd.get("date");
   const slot = fd.get("slot");
   const department = fd.get("department");
+  const service = fd.get("service");
+  const phone = fd.get("phone");
+  const details = fd.get("details");
+
   const notice = document.querySelector("#notice");
 
-  try {
-    const existing = await getDocs(
-      query(
-        collection(db, "appointments"),
-        where("date", "==", date),
-        where("slot", "==", slot),
-        where("department", "==", department),
-        where("status", "in", ["Pending", "Approved"])
-      )
-    );
-
-    if (!existing.empty) {
-      notice.textContent = "This slot is already requested. Please choose another slot.";
-      return;
+  if (!currentUser) {
+    if (notice) {
+      notice.textContent = "Please login before booking an appointment.";
     }
+    return;
+  }
 
-    const ref = bookingId();
+  if (!date || !slot || !department || !service || !phone) {
+    if (notice) {
+      notice.textContent = "Please fill all required fields.";
+    }
+    return;
+  }
 
-    await addDoc(collection(db, "appointments"), {
-      bookingId: ref,
-      userId: currentUser.uid,
-      userEmail: currentUser.email,
-      citizenName: currentUser.displayName || "",
-      department,
-      service: fd.get("service"),
-      date,
-      slot,
-      phone: fd.get("phone"),
-            details: fd.get("details"),
-      status: "Pending",
-      createdAt: serverTimestamp()
+  // Create a unique lock ID for this date, department and slot
+  const safeDepartment = department.replace(/[^a-zA-Z0-9]/g, "_");
+  const safeSlot = slot.replace(/[^a-zA-Z0-9]/g, "_");
+
+  const lockId = `${date}__${safeDepartment}__${safeSlot}`;
+
+  const lockRef = doc(db, "slotLocks", lockId);
+  const appointmentRef = doc(collection(db, "appointments"));
+
+  const ref = bookingId();
+
+  try {
+    await runTransaction(db, async (transaction) => {
+
+      // Check whether this slot is already locked
+      const lockSnapshot = await transaction.get(lockRef);
+
+      if (lockSnapshot.exists()) {
+        throw new Error(
+          "This appointment slot is already booked. Please select another slot."
+        );
+      }
+
+      // Create slot lock
+      transaction.set(lockRef, {
+        userId: currentUser.uid,
+        appointmentId: appointmentRef.id,
+        date,
+        slot,
+        department,
+        createdAt: serverTimestamp()
+      });
+
+      // Create appointment
+      transaction.set(appointmentRef, {
+        bookingId: ref,
+        userId: currentUser.uid,
+        userEmail: currentUser.email,
+        citizenName: currentUser.displayName || "",
+        department,
+        service,
+        date,
+        slot,
+        phone,
+        details: details || "",
+        status: "Pending",
+        createdAt: serverTimestamp()
+      });
     });
 
+    // Booking successful
     activeTab = "history";
 
     frame(`
       <main class="page">
         <section class="success-card">
           <div class="success-check">✓</div>
+
           <div class="eyebrow">REQUEST SUBMITTED</div>
+
           <h1>Appointment request received</h1>
-          <p>Your request has been saved. The administrator will review it.</p>
+
+          <p>
+            Your request has been saved.
+            The administrator will review it.
+          </p>
 
           <div class="booking-reference">
             <small>BOOKING REFERENCE</small>
@@ -742,15 +787,24 @@ async function book(e) {
           <button class="primary-button full-button" data-go="history">
             View My Requests →
           </button>
-          <button class="back-home" data-go="home">Return to Home</button>
+
+          <button class="back-home" data-go="home">
+            Return to Home
+          </button>
         </section>
       </main>
     `);
 
   } catch (err) {
-    notice.textContent = err.message;
+    console.error("Appointment booking error:", err);
+
+    if (notice) {
+      notice.textContent = err.message ||
+        "Unable to book appointment. Please try again.";
+    }
   }
 }
+
 
 async function historyView() {
   frame(`
