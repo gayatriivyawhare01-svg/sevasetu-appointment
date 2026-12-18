@@ -42,6 +42,50 @@ const serviceGroups = [
   { icon: "☏", name: "Grievance Support", desc: "Information about grievance procedures", tag: "Information" }
 ];
 
+const serviceCatalog = {
+  "Certificates & Documents": [
+    { name: "Birth Certificate Assistance", department: "Revenue Department", desc: "Guidance for birth certificate-related requests." },
+    { name: "Income Certificate Assistance", department: "Revenue Department", desc: "Assistance with income certificate applications." },
+    { name: "Caste Certificate Assistance", department: "Revenue Department", desc: "Guidance for caste certificate requests." },
+    { name: "Domicile Certificate Assistance", department: "Revenue Department", desc: "Help with domicile certificate-related requests." },
+    { name: "Document Verification", department: "Revenue Department", desc: "Request an appointment for document verification." }
+  ],
+
+  "Revenue Services": [
+    { name: "Land Record Assistance", department: "Revenue Department", desc: "Guidance regarding land records." },
+    { name: "7/12 Extract Guidance", department: "Revenue Department", desc: "Assistance regarding 7/12 extract information." },
+    { name: "Property Revenue Query", department: "Revenue Department", desc: "Discuss revenue-related queries." }
+  ],
+
+  "Municipal Services": [
+    { name: "Water Connection Assistance", department: "Municipal Corporation", desc: "Discuss water connection-related requests." },
+    { name: "Property Tax Assistance", department: "Municipal Corporation", desc: "Get assistance with property tax queries." },
+    { name: "Waste Management Complaint", department: "Municipal Corporation", desc: "Request assistance for waste management issues." },
+    { name: "Trade License Guidance", department: "Municipal Corporation", desc: "Guidance regarding trade license requests." }
+  ],
+
+  "Health Services": [
+    { name: "Health Scheme Information", department: "Health Department", desc: "Discuss health scheme-related queries." },
+    { name: "Hospital Appointment Assistance", department: "Health Department", desc: "Request assistance regarding hospital appointments." },
+    { name: "Health Certificate Guidance", department: "Health Department", desc: "Guidance regarding health certificates." }
+  ],
+
+  "Education Services": [
+    { name: "Scholarship Assistance", department: "Education Department", desc: "Guidance regarding scholarship applications." },
+    { name: "Bonafide Certificate Guidance", department: "Education Department", desc: "Assistance with bonafide certificate requests." },
+    { name: "Student Document Verification", department: "Education Department", desc: "Request student document verification." }
+  ],
+
+  "Grievance Support": [
+    { name: "Public Service Complaint", department: "Municipal Corporation", desc: "Request an appointment to discuss a complaint." },
+    { name: "Application Status Enquiry", department: "Revenue Department", desc: "Discuss the status of an application." },
+    { name: "General Grievance Appointment", department: "Municipal Corporation", desc: "Request an appointment for a general grievance." }
+  ]
+};
+
+let activeServiceCategory = null;
+let selectedService = null;
+
 let currentUser = null;
 let mode = "login";
 let activeTab = "home";
@@ -131,6 +175,7 @@ function frame(content, { nav = true } = {}) {
   bindGlobal();
 }
 
+
 function bindGlobal() {
   document.querySelectorAll("[data-go]").forEach(button => {
     button.onclick = () => go(button.dataset.go);
@@ -140,6 +185,37 @@ function bindGlobal() {
     button.onclick = () => openAuth("login", "book");
   });
 
+  document.querySelectorAll('[data-action="all-services"]').forEach(button => {
+    button.onclick = () => {
+      activeServiceCategory = null;
+      go("services");
+    };
+  });
+
+  document.querySelectorAll("[data-category]").forEach(button => {
+    button.onclick = () => {
+      activeServiceCategory = button.dataset.category;
+      go("services");
+    };
+  });
+
+  document.querySelectorAll("[data-book-service]").forEach(button => {
+    button.onclick = () => {
+      selectedService = {
+        name: button.dataset.service,
+        department: button.dataset.department
+      };
+
+      if (!currentUser) {
+        openAuth("login", "book");
+        return;
+      }
+
+      activeTab = "book";
+      bookingView();
+    };
+  });
+
   document.querySelectorAll('[data-action="logout"]').forEach(button => {
     button.onclick = async () => {
       await signOut(auth);
@@ -147,6 +223,8 @@ function bindGlobal() {
     };
   });
 }
+
+
 
 function go(tab) {
   if (tab === "book" && !currentUser) {
@@ -166,6 +244,7 @@ function go(tab) {
 function render() {
   if (!currentUser) {
     if (activeTab === "auth") return authView();
+    if (activeTab === "services") return servicesView();
     return homeView();
   }
 
@@ -183,6 +262,7 @@ function render() {
   return homeView();
 }
 
+
 async function homeView() {
   if (!currentUser) {
     frame(`
@@ -198,8 +278,8 @@ async function homeView() {
           <div class="citizen-hero-art">🏛️</div>
         </section>
         <section class="citizen-section">
-          <div class="citizen-section-heading"><div><span class="citizen-eyebrow">WHAT YOU CAN DO</span><h2>Citizen Services</h2></div><button class="citizen-text-btn" data-go="services">View all →</button></div>
-          <div class="service-grid">${serviceGroups.slice(0, 4).map(serviceCard).join("")}</div>
+          <div class="citizen-section-heading"><div><span class="citizen-eyebrow">WHAT YOU CAN DO</span><h2>Citizen Services</h2></div><button class="citizen-text-btn" data-action="all-services">View all →</button></div>
+          <div class="service-grid">serviceGroups.map(serviceCard).join("")}</div>
         </section>
         <section class="citizen-info-grid">
           <article class="citizen-info-card"><span>01</span><h3>Choose a service</h3><p>Select the department related to your requirement.</p></article>
@@ -243,7 +323,7 @@ async function homeView() {
 
       <section class="citizen-section">
         <div class="citizen-section-heading"><div><span class="citizen-eyebrow">QUICK ACCESS</span><h2>What do you need today?</h2><p>Quickly access the available service categories.</p></div><button class="citizen-text-btn" data-go="services">All services →</button></div>
-        <div class="service-grid citizen-service-grid">${serviceGroups.slice(0, 4).map(serviceCard).join("")}</div>
+        <div class="service-grid citizen-service-grid">serviceGroups.map(serviceCard).join("")}</div>
       </section>
 
       <section class="citizen-section">
@@ -362,48 +442,84 @@ async function homeView() {
   }
 }
 
+
 function serviceCard(s) {
   return `
-    <button class="service-card" data-go="services">
+    <button class="service-card" data-category="${esc(s.name)}">
       <span class="service-icon">${s.icon}</span>
       <b>${esc(s.name)}</b>
       <small>${esc(s.desc)}</small>
-      <em>${esc(s.tag)} →</em>
+      <em>Explore services →</em>
     </button>`;
 }
 
 function servicesView() {
+  const category = activeServiceCategory;
+  const services = category ? (serviceCatalog[category] || []) : [];
+
   frame(`
     <main class="page">
       <div class="page-intro">
-        <div class="eyebrow">CITIZEN SERVICE DIRECTORY</div>
-        <h1>Explore Services</h1>
+        <div class="eyebrow">SEVASETU SERVICE DIRECTORY</div>
+        <h1>${category ? esc(category) : "All Citizen Services"}</h1>
         <p>
-          Browse the service categories represented in this academic prototype.
-          Actual availability depends on configured departments.
+          ${category
+            ? "Choose a service below to view its appointment option."
+            : "Explore service categories and find the assistance you need."}
         </p>
       </div>
 
-      <div class="service-grid full-services">
-        ${serviceGroups.map(serviceCard).join("")}
-      </div>
+      ${category ? `
+        <button class="back-home" data-action="all-services">
+          ← Back to All Services
+        </button>
+
+        <div class="service-grid full-services">
+          ${services.map(s => `
+            <button
+              class="service-card service-option-card"
+              data-book-service
+              data-service="${esc(s.name)}"
+              data-department="${esc(s.department)}"
+            >
+              <span class="service-icon">▤</span>
+              <b>${esc(s.name)}</b>
+              <small>${esc(s.desc)}</small>
+              <small>Department: ${esc(s.department)}</small>
+              <em>Book this service →</em>
+            </button>
+          `).join("")}
+        </div>
+      ` : `
+        <div class="service-grid full-services">
+          ${serviceGroups.map(serviceCard).join("")}
+        </div>
+
+        <section class="content-card">
+          <h2>How SevaSetu works</h2>
+          <p>1. Select your service category.</p>
+          <p>2. Choose the service you require.</p>
+          <p>3. Select a department, date and time slot.</p>
+          <p>4. Submit your appointment request and track its status.</p>
+        </section>
+      `}
 
       <div class="notice info-note">
-        These are illustrative service categories. SevaSetu is not connected
-        to government departments and does not issue certificates or process
-        official grievances.
+        SevaSetu is an academic project prototype. These services
+        are illustrative and are not connected to actual government departments.
       </div>
 
       <section class="help-banner">
         <div>
           <b>Need an office appointment?</b>
-          <p>Book a request with one of the configured departments.</p>
+          <p>Select a service and submit an appointment request.</p>
         </div>
         <button class="outline-light" data-go="book">Book now →</button>
       </section>
     </main>
   `);
 }
+
 
 function openAuth(nextMode = "login", destination = "book") {
   mode = nextMode;
@@ -508,12 +624,20 @@ function bookingView() {
           <form id="bookingForm">
             <label>Department</label>
             <select name="department" required>
-              ${departments.map(d => `<option>${esc(d)}</option>`).join("")}
+              ${departments.map(d =>
+  `<option value="${esc(d)}" ${selectedService?.department === d ? "selected" : ""}>
+    ${esc(d)}
+  </option>`
+).join("")}
             </select>
 
             <label>Service required</label>
-            <input name="service" required placeholder="e.g. Document verification">
-
+            <input
+  name="service"
+  required
+  placeholder="e.g. Document verification"
+  value="${esc(selectedService?.name || "")}"
+>
             <div class="form-two">
               <div>
                 <label>Preferred date</label>
